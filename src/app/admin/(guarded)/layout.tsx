@@ -2,23 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOfficePage } from "@/lib/office-session";
 import { signOutAction } from "@/app/(account)/auth-actions";
+import { SideNav } from "@/components/admin/SideNav";
+import { Icon } from "@/components/admin/icons";
 
 export const metadata: Metadata = {
-  title: "Admin",
+  title: "Office",
   robots: { index: false, follow: false, nocache: true },
 };
 
 /**
- * The admin, and the gate in front of it.
+ * The office, and the gate in front of it.
  *
  * ## The guard is here and not in middleware
  *
- * The session now has to be resolved against Postgres — the role is read
- * from the user row so a demotion takes effect at once rather than at the
- * next sign-in — and middleware runs on the edge runtime, which has no
- * database connection. A middleware guard would have to trust the cookie's
- * contents, which is the thing an attacker controls. This layout is a server
- * component on the Node runtime, so it can do the real check.
+ * The session has to be resolved against Postgres — the role is read from the
+ * user row so a demotion takes effect at once rather than at the next sign-in
+ * — and middleware runs on the edge runtime, which has no database
+ * connection. A middleware guard would have to trust the cookie's contents,
+ * which is the thing an attacker controls. This layout is a server component
+ * on the Node runtime, so it can do the real check.
  *
  * ## Who gets in
  *
@@ -29,28 +31,24 @@ export const metadata: Metadata = {
  *
  * ## Why this is `(guarded)` and not `admin/layout.tsx`
  *
- * It was the latter first, and that was a redirect loop. A layout at
- * `app/admin/` wraps *everything* under `/admin` — including `/admin/login`,
- * which it then redirected to `/admin/login`, forever. The sign-in page
- * cannot live behind the sign-in check.
+ * It was the latter first, and that was a redirect loop: a layout at
+ * `app/admin/` wraps *everything* under `/admin`, including the sign-in route
+ * it redirected to. The route group fixes it without changing a single URL —
+ * parentheses contribute nothing to the path. **Anything new that must be
+ * protected goes inside this folder.** A page added at `app/admin/whatever/`
+ * would be as public as the home page and would look identical in the
+ * browser until somebody noticed.
  *
- * The route group fixes it without changing a single URL: `(guarded)` is
- * parentheses, so it contributes nothing to the path, and `/admin/login`
- * simply sits outside it. **Anything new that must be protected goes inside
- * this folder.** A page added at `app/admin/whatever/` would be as public as
- * the login screen, and would look identical in the browser until somebody
- * noticed.
+ * ## The layout
  *
- * ## Why the admin is its own route group and not `(account)`
+ * A fixed sidebar beside a scrolling column. The sidebar owns product
+ * navigation; the top bar owns the account and the way back to the site. On a
+ * phone the sidebar becomes a disclosure above the content, because a
+ * 240-pixel rail on a 375-pixel screen leaves nothing for the table.
  *
- * `(account)` is the traveller's own screens — their bookings, their permits.
- * This is the business looking at everybody's. They share no navigation, no
- * header and no audience, and putting them together would mean one careless
- * `<Link>` from a customer page into an internal one.
- *
- * The admin also deliberately does not use `SectionShell`, `PageHero` or the
- * marketing type scale. It is a tool, not a page: dense, plain, and visually
- * unlike the site so nobody confuses a screenshot of one for the other.
+ * It deliberately does not use `SectionShell`, `PageHero` or the marketing
+ * type scale. This is a tool, not a page: denser, plainer, and visually
+ * unlike the site so nobody mistakes a screenshot of one for the other.
  */
 export default async function AdminLayout({
   children,
@@ -61,96 +59,126 @@ export default async function AdminLayout({
   const user = await requireOfficePage();
 
   return (
-    <div className="min-h-dvh bg-shell text-ink">
+    <div className="office min-h-dvh">
       {/*
-        Hides the fallback submit buttons next to auto-submitting selects.
+        Hides the fallback submit buttons beside auto-submitting selects.
         Inline and before the controls so it applies on first paint rather
         than flashing a button that is about to disappear.
 
         A stylesheet cannot express "only when script runs", and `<noscript>`
-        is the wrong way round — it would leave the button in the DOM for
-        assistive technology whenever script *is* available. A one-line style
-        injected by script is the only version that removes the control
-        exactly when it is redundant. See `SubmitSelect`.
+        is the wrong way round — it would leave the button in the
+        accessibility tree whenever script *is* available. See `SubmitSelect`.
       */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: "",
-        }}
-      />
       <script
         dangerouslySetInnerHTML={{
           __html:
             "document.documentElement.insertAdjacentHTML('beforeend'," +
-            "'<style>.js-hide{display:none}</style>')",
+            "'<style>.office .js-hide{display:none}</style>')",
         }}
       />
-      <header className="sticky top-0 z-10 border-b border-[var(--ink-hairline)] bg-paper">
-        <div className="mx-auto flex max-w-[78rem] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5">
-          <Link href="/admin" className="u-label text-ink">
-            Holidays on Wheels — office
-          </Link>
 
-          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <AdminLink href="/admin/enquiries">Enquiries</AdminLink>
-            <AdminLink href="/admin/trips">Trip requests</AdminLink>
-            <AdminLink href="/admin/bookings">Bookings</AdminLink>
-            {/* Content and accounts are an administrator's, not staff's —
-                hidden rather than shown-and-refused, so the nav does not
-                offer a door that does not open. The API refuses them for
-                staff regardless of what is rendered here. */}
-            {user.role === "admin" ? (
-              <>
-                <AdminLink href="/admin/content">Content</AdminLink>
-                <AdminLink href="/admin/users">Accounts</AdminLink>
-              </>
-            ) : null}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-4">
-            {/* Who is signed in. With a shared password there was nothing to
-                show here; now that actions are attributed, an operator
-                should be able to see which account they are acting as. */}
-            <span className="u-label text-ink-faint">
-              {user.name ?? user.email}
-              <span className="text-ink-softer ml-2">{user.role}</span>
-            </span>
-            {/* The way back to the real site, which an operator will want
-                constantly and would otherwise type by hand. */}
+      <div className="lg:grid lg:grid-cols-[var(--office-sidebar)_minmax(0,1fr)]">
+        {/* --- Sidebar ------------------------------------------------- */}
+        <div className="border-b border-[var(--office-line)] bg-[var(--office-surface)] lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:overflow-y-auto lg:border-r lg:border-b-0">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 lg:py-5">
             <Link
-              href="/"
-              className="u-label text-ink-faint underline underline-offset-4 hover:text-ink"
+              href="/admin"
+              className="flex items-baseline gap-2 text-14 font-medium text-[var(--office-text)]"
             >
-              View site
+              Holidays on Wheels
+              <span className="u-label text-[11px] text-[var(--office-faint)]">
+                office
+              </span>
             </Link>
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                className="u-label min-h-9 rounded-full border border-[var(--ink-hairline-strong)] px-4 text-ink-soft transition-colors hover:border-ink hover:text-ink"
-              >
-                Sign out
-              </button>
-            </form>
+          </div>
+
+          {/*
+            `<details>` rather than a React toggle: the mobile menu works
+            before hydration, needs no state, and the browser owns the
+            expanded/collapsed semantics.
+
+            It is closed by default and forced open from `lg` in CSS — there
+            is no CSS for the `open` attribute, so this cannot be a Tailwind
+            variant. See `.nav-disclosure` in globals.css.
+          */}
+          <details className="group nav-disclosure">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-2 text-14 text-[var(--office-muted)] lg:hidden">
+              Menu
+              <Icon
+                name="chevron"
+                size={16}
+                className="rotate-90 transition-transform group-open:-rotate-90"
+              />
+            </summary>
+            <SideNav role={user.role} />
+          </details>
+        </div>
+
+        {/* --- Main column --------------------------------------------- */}
+        <div className="flex min-h-dvh flex-col">
+          <header className="sticky top-0 z-10 border-b border-[var(--office-line)] bg-[var(--office-surface)]/95 backdrop-blur">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 lg:px-8">
+              <div className="ml-auto flex items-center gap-4">
+                {/*
+                  Who is signed in. With a shared password there was nothing
+                  to show here; now that every change is attributed, an
+                  operator should be able to see which account they are
+                  acting as before they change a price.
+                */}
+                <span className="text-13 flex items-center gap-2 text-[var(--office-muted)]">
+                  <span className="grid size-7 place-items-center rounded-full bg-[var(--office-sunken)] text-[11px] font-medium text-[var(--office-text)]">
+                    {initials(user.name ?? user.email)}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {user.name ?? user.email}
+                  </span>
+                  <span className="u-label rounded-full bg-[var(--office-sunken)] px-2 py-0.5 text-[10px] text-[var(--office-muted)]">
+                    {user.role}
+                  </span>
+                </span>
+
+                <Link
+                  href="/"
+                  className="text-13 flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[var(--office-muted)] transition-colors hover:text-[var(--office-text)]"
+                >
+                  <Icon name="external" size={16} />
+                  <span className="hidden sm:inline">View site</span>
+                </Link>
+
+                <form action={signOutAction}>
+                  <button
+                    type="submit"
+                    className="text-13 flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--office-line-strong)] px-2.5 text-[var(--office-muted)] transition-colors hover:border-[var(--office-text)] hover:text-[var(--office-text)]"
+                  >
+                    <Icon name="logout" size={16} />
+                    <span className="hidden sm:inline">Sign out</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </header>
+
+          {/*
+            A div, not a `<main>`. The root layout already renders
+            `<main id="main">` around every route, and nesting a second one is
+            invalid HTML and gives a screen reader two landmarks called
+            "main". See `ChromeGate`.
+          */}
+          <div className="flex-1 px-5 py-7 lg:px-8 lg:py-9">
+            <div className="mx-auto max-w-[84rem]">{children}</div>
           </div>
         </div>
-      </header>
-
-      {/* A div, not a `<main>`. The root layout already renders
-          `<main id="main">` around every route, and nesting a second one is
-          invalid HTML and gives a screen reader two landmarks called "main".
-          See `ChromeGate`. */}
-      <div className="mx-auto max-w-[78rem] px-5 py-10">{children}</div>
+      </div>
     </div>
   );
 }
 
-function AdminLink({ href, children }: { href: string; children: string }) {
-  return (
-    <Link
-      href={href}
-      className="u-label text-ink-soft transition-colors hover:text-ink"
-    >
-      {children}
-    </Link>
-  );
+/** Two letters for the avatar. Falls back to one for a single-word name. */
+function initials(value: string): string {
+  const parts = value
+    .replace(/@.*/, "")
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  const letters = parts.slice(0, 2).map((p) => p[0] ?? "");
+  return letters.join("").toUpperCase() || "?";
 }

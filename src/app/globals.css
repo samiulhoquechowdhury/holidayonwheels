@@ -985,3 +985,117 @@
     transform: none !important;
   }
 }
+
+/* ===================================================================== */
+/* The office                                                            */
+/* ===================================================================== */
+
+/**
+ * Surfaces and spacing for the admin, scoped to `.office`.
+ *
+ * ## Why the admin gets its own tokens
+ *
+ * The marketing palette is warm, low-contrast and generous — correct for a
+ * page somebody is being persuaded by, wrong for a table an operator reads
+ * forty times a day. The hierarchy here is deliberately tighter: a cool-neutral
+ * page behind near-white surfaces, borders that are actually visible, and a
+ * step up in text contrast.
+ *
+ * Scoped under one class rather than redefined globally so the public site is
+ * untouched. Nothing outside `/admin` renders inside `.office`.
+ *
+ * ## Why not a dark theme
+ *
+ * "Professional dashboard" is usually drawn as dark navy, and that would mean
+ * two palettes to keep in contrast parity for an audience of a few staff. The
+ * brand is warm; keeping it and raising the contrast gets the density and
+ * seriousness without a second theme to maintain. Dark mode remains a later
+ * decision, not a thing half-done now.
+ */
+.office {
+  /* Page behind everything. Cool enough to make the warm cards read as
+     surfaces rather than as more background. */
+  --office-canvas: oklch(0.968 0.004 90);
+  /* Cards, tables, the sidebar. */
+  --office-surface: oklch(1 0 0);
+  /* Table header, hovered rows, inset panels. */
+  --office-sunken: oklch(0.975 0.004 90);
+  /* Hairlines. Noticeably stronger than the marketing site's, which are
+     tuned to disappear. */
+  --office-line: oklch(0.898 0.005 90);
+  --office-line-strong: oklch(0.82 0.006 90);
+
+  --office-text: oklch(0.26 0.012 75);
+  --office-muted: oklch(0.48 0.01 75);
+  --office-faint: oklch(0.62 0.008 75);
+
+  /* The one accent, used for the active nav item and primary buttons. */
+  --office-accent: oklch(0.3 0.03 160);
+  --office-accent-on: oklch(0.99 0 0);
+
+  /* Row heights. A data row is 44px: comfortably above the 24px pointer
+     target minimum, and dense enough to show ~14 rows per screen instead of
+     the 6 the previous 97px rows managed. */
+  --office-row: 44px;
+  --office-sidebar: 15rem;
+
+  background: var(--office-canvas);
+  color: var(--office-text);
+}
+
+/* Headings in the office use the body sans, not the display serif.
+   Globally `h1..h4` are set to `--font-display`, which is correct for a page
+   somebody is being persuaded by and wrong for a screen somebody works in:
+   at 22px a Fraunces heading reads as a magazine masthead and sets the wrong
+   register for a table of bookings. */
+.office h1,
+.office h2,
+.office h3,
+.office h4 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+}
+
+/* Tabular figures everywhere a number can change.
+   Without this, "₹1,56,000" and "₹86,000" put their commas in different
+   places down a column and the whole table shimmers as it updates. */
+.office .u-num,
+.office table td,
+.office table th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* One focus treatment for the whole tool, on the accent rather than the
+   browser default, which is invisible against these surfaces. */
+.office :focus-visible {
+  outline: 2px solid var(--office-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The sidebar's mobile disclosure.
+ *
+ * `<details>` gives a working collapse with no JavaScript and no state, and
+ * the browser owns the expanded/collapsed semantics. What it cannot express
+ * is "always open above this width" — there is no CSS for the `open`
+ * attribute, and the `lg:open` class this started with was not a real
+ * variant, so the menu was permanently expanded and ate the whole first
+ * screen on a phone.
+ *
+ * So: no `open` attribute (closed on a phone, which is what a phone wants),
+ * and from `lg` the summary is removed and the nav forced visible. */
+@media (min-width: 1024px) {
+  .office .nav-disclosure > summary {
+    display: none;
+  }
+  .office .nav-disclosure > nav {
+    display: block;
+  }
+}
+
+/* Hidden when JavaScript runs. See `SubmitSelect`: a select that submits on
+   change needs a button for people without script, and that button is noise
+   for everybody else. */
+.js-hide {
+  display: revert;
+}

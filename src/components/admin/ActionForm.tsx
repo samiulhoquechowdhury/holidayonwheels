@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { cn } from "@/lib/cn";
 import type { ActionResult } from "@/app/admin/(guarded)/office-actions";
+import { Icon, type IconName } from "./icons";
 
 /**
  * A form that posts to a server action and shows what came back.
@@ -99,15 +100,63 @@ export function SubmitButton({
       value={value}
       disabled={pending}
       className={cn(
-        "u-label min-h-9 rounded-full px-3.5 transition-colors disabled:opacity-45",
+        "text-13 min-h-8 cursor-pointer rounded-md px-3 transition-colors disabled:opacity-45",
         variant === "quiet" &&
-          "border border-[var(--ink-hairline-strong)] text-ink-soft hover:border-ink hover:text-ink",
-        variant === "solid" && "bg-ink text-night-text",
+          "border border-[var(--office-line-strong)] text-[var(--office-muted)] hover:border-[var(--office-text)] hover:text-[var(--office-text)]",
+        variant === "solid" &&
+          "bg-[var(--office-accent)] text-[var(--office-accent-on)] hover:opacity-90",
         variant === "danger" &&
-          "border border-clay text-clay-ink hover:bg-clay",
+          "border border-[var(--color-clay)] text-[var(--color-clay-ink)] hover:bg-[var(--color-blush)]",
       )}
     >
       {pending ? pendingLabel : children}
+    </button>
+  );
+}
+
+/**
+ * A compact, icon-only action for a table row.
+ *
+ * ## Why icon-only here and labelled everywhere else
+ *
+ * Three labelled pills in a row's action column wrapped onto two lines,
+ * which forced every row to 79px and showed eight of forty-seven tours on a
+ * laptop. The label is what made them wide and it is the least useful part:
+ * in a column headed "Change", beside a status that already reads
+ * "published", "Unpublish" is restating its own context.
+ *
+ * The trade is discoverability, and it is paid for properly: each button has
+ * an `aria-label` (so it is announced, not "button"), a `title` (so a pointer
+ * user gets the word on hover), and a 28px target, above the 24px minimum for
+ * a pointer. Colour is not the only signal either — the glyphs differ in
+ * shape, so the three are distinguishable in greyscale.
+ */
+export function IconAction({
+  icon,
+  label,
+  danger,
+}: {
+  icon: IconName;
+  /** The action in words. Used for both the accessible name and the tooltip. */
+  label: string;
+  danger?: boolean;
+}) {
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "grid size-7 cursor-pointer place-items-center rounded-md border transition-colors disabled:opacity-45",
+        danger
+          ? "border-[var(--office-line)] text-[var(--office-muted)] hover:border-[var(--color-clay)] hover:bg-[var(--color-blush)] hover:text-[var(--color-clay-ink)]"
+          : "border-[var(--office-line)] text-[var(--office-muted)] hover:border-[var(--office-line-strong)] hover:bg-[var(--office-sunken)] hover:text-[var(--office-text)]",
+      )}
+    >
+      <Icon name={pending ? "chevron" : icon} size={16} />
     </button>
   );
 }

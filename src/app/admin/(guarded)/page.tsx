@@ -3,10 +3,17 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { officeUser } from "@/lib/office-session";
 import { formatINR } from "@/lib/currency";
-import { PageHeading, Tile, LoadError } from "@/components/admin/Shell";
+import {
+  PageHeading,
+  SectionLabel,
+  StatCard,
+  LoadError,
+} from "@/components/admin/Shell";
+import { DepartureChart } from "@/components/admin/DepartureChart";
+import { Icon } from "@/components/admin/icons";
 
 export const metadata: Metadata = {
-  title: "Office",
+  title: "Overview",
   robots: { index: false, follow: false, nocache: true },
 };
 
@@ -17,16 +24,16 @@ export const dynamic = "force-dynamic";
  *
  * ## Where the numbers come from
  *
- * One call to the API's `/dashboard`, which runs the dozen aggregates
- * concurrently in Postgres. This page used to read every enquiry and every
- * trip request into memory and count them in JavaScript — fine at thirty
- * rows, quadratically less fine later, and it could not answer anything about
- * bookings or money because that data did not exist yet.
+ * One call to the API's `/dashboard`, which runs a dozen aggregates
+ * concurrently in Postgres. This page once read every enquiry and every trip
+ * request into memory and counted them in JavaScript — fine at thirty rows,
+ * quadratically less so later, and it could answer nothing about bookings or
+ * money because that data did not exist yet.
  *
  * ## What is deliberately not here
  *
- * Rows. Only counts, money, and a link to the filtered list behind each one.
- * An overview that tried to summarise individual records would be a worse
+ * Rows. Counts, money, one chart, and a link to the filtered list behind each
+ * figure. An overview that summarised individual records would be a worse
  * version of the lists it links to, and it would grow a panel every time
  * somebody wanted one. What an operator opening this at nine in the morning
  * needs is the number of things nobody has touched, and one click to them.
@@ -48,6 +55,11 @@ type Dashboard = {
     newTripRequests: number;
   };
   content: Record<string, number>;
+  departuresByMonth: {
+    month: string;
+    departures: number;
+    seatsLeft: number;
+  }[];
   recentActivity: {
     action: string;
     entity: string;
@@ -67,7 +79,7 @@ export default async function AdminHomePage() {
     return (
       <>
         <PageHeading
-          title="Office"
+          title="Overview"
           intro="Everything travellers have sent, and what has been done about it."
         />
         <LoadError what="the dashboard" message={result.error.message} />
@@ -82,146 +94,158 @@ export default async function AdminHomePage() {
   return (
     <>
       <PageHeading
-        title={user?.name ? `Good day, ${user.name.split(" ")[0]}` : "Office"}
+        title={user?.name ? `Good day, ${user.name.split(" ")[0]}` : "Overview"}
         intro="Everything travellers have sent, and what has been done about it."
       />
 
-      {/* --- What needs somebody ----------------------------------------- */}
-      <h2 className="u-label mt-10 text-ink-faint">Waiting for someone</h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile
+      {/* --- What needs somebody ---------------------------------------- */}
+      <SectionLabel>Waiting for someone</SectionLabel>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
           href="/admin/enquiries?status=new"
           label="New enquiries"
-          figure={String(d.attention.newEnquiries)}
-          note={`${plural(d.attention.newEnquiries, "message", "messages")} nobody has opened`}
+          icon="inbox"
+          value={String(d.attention.newEnquiries)}
+          hint={`${plural(d.attention.newEnquiries, "message", "messages")} nobody has opened`}
           tone="attention"
         />
-        <Tile
+        <StatCard
           href="/admin/trips?status=new"
           label="New trip requests"
-          figure={String(d.attention.newTripRequests)}
-          note={`${plural(d.attention.newTripRequests, "itinerary", "itineraries")} nobody has opened`}
+          icon="route"
+          value={String(d.attention.newTripRequests)}
+          hint="itineraries not yet read"
           tone="attention"
         />
-        <Tile
+        <StatCard
           href="/admin/bookings?status=pending-payment"
           label="Awaiting payment"
-          figure={String(d.bookings["pending-payment"] ?? 0)}
-          note="booked but not yet paid in full"
+          icon="receipt"
+          value={String(d.bookings["pending-payment"] ?? 0)}
+          hint="booked, not yet paid in full"
           tone="attention"
         />
-        <Tile
+        <StatCard
           href="/admin/bookings"
           label="Departing in 30 days"
-          figure={String(d.attention.departingWithin30Days)}
-          note={`${plural(d.attention.departuresNearlyFull, "departure", "departures")} nearly full: ${d.attention.departuresNearlyFull}`}
+          icon="calendar"
+          value={String(d.attention.departingWithin30Days)}
+          hint={`${d.attention.departuresNearlyFull} ${plural(d.attention.departuresNearlyFull, "departure", "departures")} nearly full`}
         />
       </div>
 
-      {/* --- Money -------------------------------------------------------- */}
-      <h2 className="u-label mt-12 text-ink-faint">Money</h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile
+      {/* --- Money ------------------------------------------------------- */}
+      <SectionLabel>Money</SectionLabel>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
           label="Booked"
-          figure={formatINR(d.money.booked)}
-          note="every booking not cancelled"
+          icon="rupee"
+          value={formatINR(d.money.booked)}
+          hint="every booking not cancelled"
         />
-        <Tile
+        <StatCard
           label="Received"
-          figure={formatINR(d.money.paid)}
-          note="paid against those bookings"
+          icon="check"
+          value={formatINR(d.money.paid)}
+          hint="paid against those bookings"
         />
-        <Tile
+        <StatCard
           label="Outstanding"
-          figure={formatINR(d.money.outstanding)}
-          note="still to collect"
+          icon="alert"
+          value={formatINR(d.money.outstanding)}
+          hint="still to collect"
           tone="attention"
         />
-        <Tile
+        <StatCard
           label="Last 30 days"
-          figure={formatINR(d.money.receivedLast30Days)}
-          note="payments recorded, refunds netted off"
+          icon="rupee"
+          value={formatINR(d.money.receivedLast30Days)}
+          hint="received, refunds netted off"
         />
       </div>
 
-      {/* --- The catalogue ----------------------------------------------- */}
-      <h2 className="u-label mt-12 text-ink-faint">Published</h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Tile
-          href="/admin/content/tours"
-          label="Tours"
-          figure={String(d.content.tours ?? 0)}
-          note={
-            d.content.tourDrafts
-              ? `${d.content.tourDrafts} in draft`
-              : "none in draft"
-          }
-        />
-        <Tile
-          href="/admin/content/homestays"
-          label="Homestays"
-          figure={String(d.content.homestays ?? 0)}
-        />
-        <Tile
-          href="/admin/content/motorcycle-tours"
-          label="Expeditions"
-          figure={String(d.content.expeditions ?? 0)}
-        />
-        <Tile
-          href="/admin/content/events"
-          label="Events"
-          figure={String(d.content.events ?? 0)}
-        />
-        <Tile
-          href="/admin/content/activities"
-          label="Activities"
-          figure={String(d.content.activities ?? 0)}
-        />
+      {/* --- The season --------------------------------------------------- */}
+      <SectionLabel>The season ahead</SectionLabel>
+      <DepartureChart data={d.departuresByMonth} />
+
+      {/* --- Catalogue and activity, side by side ------------------------ */}
+      <div className="mt-9 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+        <section>
+          <h2 className="u-label mb-3 text-[11px] tracking-[0.1em] text-[var(--office-faint)]">
+            Published
+          </h2>
+          <ul className="overflow-hidden rounded-lg border border-[var(--office-line)] bg-[var(--office-surface)]">
+            {[
+              ["Tours", d.content.tours, "tours", d.content.tourDrafts],
+              ["Homestays", d.content.homestays, "homestays", 0],
+              ["Expeditions", d.content.expeditions, "motorcycle-tours", 0],
+              ["Events", d.content.events, "events", 0],
+              ["Activities", d.content.activities, "activities", 0],
+            ].map(([label, count, slug, drafts]) => (
+              <li key={String(slug)}>
+                <Link
+                  href={`/admin/content/${slug}`}
+                  className="flex min-h-11 items-center gap-3 border-b border-[var(--office-line)] px-4 text-14 transition-colors last:border-0 hover:bg-[var(--office-sunken)]"
+                >
+                  <span className="text-[var(--office-text)]">{label}</span>
+                  {Number(drafts) > 0 ? (
+                    <span className="u-num text-12 text-[var(--color-marigold-ink)]">
+                      {String(drafts)} draft
+                    </span>
+                  ) : null}
+                  <span className="u-num ml-auto text-[var(--office-text)]">
+                    {String(count ?? 0)}
+                  </span>
+                  <Icon
+                    name="chevron"
+                    size={16}
+                    className="text-[var(--office-faint)]"
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="u-label mb-3 text-[11px] tracking-[0.1em] text-[var(--office-faint)]">
+            Recent changes
+          </h2>
+          {d.recentActivity.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[var(--office-line-strong)] bg-[var(--office-surface)] px-5 py-8 text-center">
+              <p className="text-14 text-[var(--office-muted)]">
+                Nothing has been changed yet.
+              </p>
+              <p className="text-13 mt-1 text-[var(--office-faint)]">
+                Every edit is recorded here with who made it.
+              </p>
+            </div>
+          ) : (
+            <ol className="overflow-hidden rounded-lg border border-[var(--office-line)] bg-[var(--office-surface)]">
+              {d.recentActivity.map((entry, i) => (
+                <li
+                  key={`${entry.createdAt}-${i}`}
+                  className="text-13 flex flex-wrap items-baseline gap-x-2 border-b border-[var(--office-line)] px-4 py-2 last:border-0"
+                >
+                  <span className="u-label rounded bg-[var(--office-sunken)] px-1.5 py-0.5 text-[10px] text-[var(--office-muted)]">
+                    {entry.action}
+                  </span>
+                  <span className="truncate text-[var(--office-text)]">
+                    {entry.entityLabel ?? entry.entity.replace(/_/g, " ")}
+                  </span>
+                  <span className="ml-auto text-12 whitespace-nowrap text-[var(--office-faint)]">
+                    {entry.actorEmail?.split("@")[0] ?? "system"} ·{" "}
+                    {new Date(entry.createdAt).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       </div>
-
-      {/* --- Who changed what -------------------------------------------- */}
-      <h2 className="u-label mt-12 text-ink-faint">Recent changes</h2>
-      {d.recentActivity.length === 0 ? (
-        <p className="mt-4 text-16 text-ink-soft">
-          Nothing has been changed yet.
-        </p>
-      ) : (
-        <ol className="mt-4 divide-y divide-[var(--ink-hairline)] overflow-hidden rounded-[var(--radius-input)] border border-[var(--ink-hairline)] bg-paper">
-          {d.recentActivity.map((entry, i) => (
-            <li
-              key={`${entry.createdAt}-${i}`}
-              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-14"
-            >
-              <span className="u-label text-ink-faint">{entry.action}</span>
-              <span className="text-ink">
-                {entry.entityLabel ?? entry.entity}
-              </span>
-              <span className="text-ink-softer">
-                {entry.entity.replace(/_/g, " ")}
-              </span>
-              <span className="text-13 text-ink-softer ml-auto">
-                {entry.actorEmail ?? "system"} ·{" "}
-                {new Date(entry.createdAt).toLocaleString("en-IN", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      <p className="text-13 text-ink-softer mt-10">
-        Looking for something older?{" "}
-        <Link href="/admin/enquiries" className="underline underline-offset-4">
-          Enquiries
-        </Link>{" "}
-        and{" "}
-        <Link href="/admin/trips" className="underline underline-offset-4">
-          trip requests
-        </Link>{" "}
-        both search and filter.
-      </p>
     </>
   );
 }

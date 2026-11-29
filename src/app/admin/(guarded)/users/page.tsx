@@ -149,9 +149,20 @@ export default async function AdminUsersPage({
       ) : null}
 
       <DataTable
-        columns={["Name", "Email", "Role", "Last signed in", "Access"]}
+        columns={[
+          { label: "Name" },
+          { label: "Email" },
+          { label: "Role" },
+          { label: "Last signed in" },
+          { label: "Access" },
+        ]}
         empty={
-          q || role ? "No accounts match that filter." : "No accounts yet."
+          q || role
+            ? { title: "No accounts match that filter." }
+            : {
+                title: "No accounts yet.",
+                hint: "Travellers appear here when they register.",
+              }
         }
       >
         {rows.map((u) => {

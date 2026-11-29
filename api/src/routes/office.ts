@@ -302,6 +302,7 @@ officeRouter.get(
       upcoming,
       lowSeats,
       contentCounts,
+      departuresByMonth,
       recentActivity,
     ] = await Promise.all([
       db
@@ -374,6 +375,39 @@ officeRouter.get(
           activities: sql<number>`(select count(*) from ${t.activities} where status = 'published')::int`,
         })
         .from(sql`(select 1) as _`),
+      /*
+       * Departures per month for the next year.
+       *
+       * Grouped in SQL, not by fetching rows and counting in JavaScript. The
+       * table holds 233 rows today and the page needs twelve numbers; pulling
+       * every row across the wire to reduce it in the browser is work that
+       * scales with the catalogue instead of with the answer.
+       *
+       * `date_trunc` gives a real month boundary rather than a formatted
+       * string, so the ordering is chronological and not alphabetical — the
+       * bug that puts April before January.
+       */
+      db
+        .select({
+          month: sql<string>`to_char(date_trunc('month', ${t.departures.date}), 'YYYY-MM')`,
+          departures: sql<number>`count(*)::int`,
+          seatsLeft: sql<number>`coalesce(sum(${t.departures.seatsLeft}), 0)::int`,
+        })
+        .from(t.departures)
+        .where(
+          and(
+            gte(t.departures.date, today),
+            lt(
+              t.departures.date,
+              new Date(now.getTime() + 365 * 86_400_000)
+                .toISOString()
+                .slice(0, 10),
+            ),
+          ),
+        )
+        .groupBy(sql`date_trunc('month', ${t.departures.date})`)
+        .orderBy(sql`date_trunc('month', ${t.departures.date})`),
+
       db
         .select({
           action: t.auditLog.action,
@@ -426,6 +460,7 @@ officeRouter.get(
           newTripRequests: tally(tripCounts, ["new"]).new,
         },
         content: contentCounts[0] ?? {},
+        departuresByMonth,
         recentActivity,
       },
     });

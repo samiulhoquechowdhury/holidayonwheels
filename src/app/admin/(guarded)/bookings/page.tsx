@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/currency";
 import { formatRange } from "@/lib/date";
 import {
   PageHeading,
+  SectionLabel,
   DataTable,
   Row,
   Cell,
+  NameCell,
   StatusPill,
   LoadError,
-  Tile,
+  StatCard,
+  FilterBar,
+  FilterLink,
+  SearchField,
 } from "@/components/admin/Shell";
 
 export const metadata: Metadata = {
@@ -98,30 +102,35 @@ export default async function AdminBookingsPage({
         intro="What has been sold, and what has been paid for it."
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
-        <Tile
+      {/*
+        Totals for the whole filtered set, not just the rows on screen.
+        "The total of what you can see" answers no question anybody has, and
+        it would change silently when somebody turned the page.
+      */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard
           label="Bookings"
-          figure={String(meta.total ?? rows.length)}
-          note="matching this filter"
+          icon="receipt"
+          value={String(meta.total ?? rows.length)}
+          hint="matching this filter"
         />
-        <Tile
+        <StatCard
           label="Value"
-          figure={formatINR(meta.valueBooked ?? 0)}
-          note="as quoted"
+          icon="rupee"
+          value={formatINR(meta.valueBooked ?? 0)}
+          hint="as quoted"
         />
-        <Tile
+        <StatCard
           label="Outstanding"
-          figure={formatINR((meta.valueBooked ?? 0) - (meta.valuePaid ?? 0))}
-          note="still to collect"
+          icon="alert"
+          value={formatINR((meta.valueBooked ?? 0) - (meta.valuePaid ?? 0))}
+          hint="still to collect"
           tone="attention"
         />
       </div>
 
-      {/* --- Filters ------------------------------------------------------ */}
-      <nav
-        className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2"
-        aria-label="Filter bookings"
-      >
+      <SectionLabel>All bookings</SectionLabel>
+      <FilterBar>
         <FilterLink href="/admin/bookings" active={!status}>
           All
         </FilterLink>
@@ -134,69 +143,49 @@ export default async function AdminBookingsPage({
             {s.replace(/-/g, " ")}
           </FilterLink>
         ))}
-
-        {/* GET, so the search term lands in the URL like every other filter. */}
-        <form
-          method="GET"
+        <SearchField
           action="/admin/bookings"
-          className="ml-auto flex items-center gap-2"
-        >
-          {status ? <input type="hidden" name="status" value={status} /> : null}
-          <label htmlFor="q" className="u-label text-ink-faint">
-            Search
-          </label>
-          <input
-            id="q"
-            name="q"
-            defaultValue={q ?? ""}
-            placeholder="reference, name, email"
-            className="min-h-9 w-56 rounded-[var(--radius-input)] border border-[var(--ink-hairline-strong)] bg-paper px-3 text-14"
-          />
-          <button
-            type="submit"
-            className="u-label min-h-9 rounded-full border border-[var(--ink-hairline-strong)] px-3 text-ink-soft hover:border-ink hover:text-ink"
-          >
-            Go
-          </button>
-        </form>
-      </nav>
+          defaultValue={q}
+          placeholder="reference, name, email"
+          hidden={{ status }}
+        />
+      </FilterBar>
 
       <DataTable
         columns={[
-          "Reference",
-          "Trip",
-          "Traveller",
-          "Dates",
-          "Total",
-          "Paid",
-          "Status",
+          { label: "Reference" },
+          { label: "Trip" },
+          { label: "Traveller" },
+          { label: "Dates" },
+          { label: "Total", numeric: true },
+          { label: "Paid", numeric: true },
+          { label: "Status" },
         ]}
         empty={
           q || status
-            ? "No bookings match that filter."
-            : "No bookings yet. They appear here as soon as somebody books."
+            ? {
+                title: "No bookings match that filter.",
+                hint: "Try another status, or clear the search.",
+              }
+            : {
+                title: "No bookings yet.",
+                hint: "They appear here as soon as somebody books a trip.",
+              }
         }
       >
         {rows.map((b) => (
           <Row key={b.id}>
-            <Cell label="Reference">
-              <Link
-                href={`/admin/bookings/${b.reference}`}
-                className="u-num underline decoration-[var(--ink-hairline-strong)] underline-offset-4 hover:decoration-ink"
-              >
-                {b.reference}
-              </Link>
-            </Cell>
-            <Cell label="Trip">
-              {b.title}
-              <span className="text-13 text-ink-softer ml-2">{b.kind}</span>
-            </Cell>
-            <Cell label="Traveller">
-              {b.leadName}
-              <span className="text-13 text-ink-softer block">
-                {b.leadEmail}
-              </span>
-            </Cell>
+            <NameCell
+              label="Reference"
+              title={b.reference}
+              href={`/admin/bookings/${b.reference}`}
+            />
+            <NameCell label="Trip" title={b.title} secondary={b.kind} />
+            <NameCell
+              label="Traveller"
+              title={b.leadName}
+              secondary={b.leadEmail}
+            />
             <Cell label="Dates">{formatRange(b.startDate, b.endDate)}</Cell>
             <Cell label="Total" numeric>
               {formatINR(b.total)}
@@ -208,7 +197,7 @@ export default async function AdminBookingsPage({
               */}
               {formatINR(b.amountPaid)}
               {b.amountPaid < b.total && b.status !== "cancelled" ? (
-                <span className="text-13 block text-clay-ink">
+                <span className="ml-2 text-12 text-[var(--color-clay-ink)]">
                   {formatINR(b.total - b.amountPaid)} due
                 </span>
               ) : null}
@@ -220,29 +209,5 @@ export default async function AdminBookingsPage({
         ))}
       </DataTable>
     </>
-  );
-}
-
-function FilterLink({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={
-        active
-          ? "u-label rounded-full bg-ink px-3 py-1.5 text-night-text"
-          : "u-label rounded-full px-3 py-1.5 text-ink-soft hover:text-ink"
-      }
-    >
-      {children}
-    </Link>
   );
 }

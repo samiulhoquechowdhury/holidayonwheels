@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import {
@@ -13,10 +12,14 @@ import {
   DataTable,
   Row,
   Cell,
+  NameCell,
   StatusPill,
   LoadError,
+  FilterBar,
+  FilterLink,
+  SearchField,
 } from "@/components/admin/Shell";
-import { ActionForm, SubmitButton } from "@/components/admin/ActionForm";
+import { ActionForm, IconAction } from "@/components/admin/ActionForm";
 import { setPublishState } from "../../office-actions";
 
 export const dynamic = "force-dynamic";
@@ -89,8 +92,10 @@ export default async function AdminResourceListPage({
   if (!result.ok) {
     return (
       <>
-        <Breadcrumb />
-        <PageHeading title={def.title} />
+        <PageHeading
+          title={def.title}
+          back={{ href: "/admin/content", label: "Content" }}
+        />
         <LoadError
           what={def.title.toLowerCase()}
           message={result.error.message}
@@ -106,72 +111,63 @@ export default async function AdminResourceListPage({
 
   return (
     <>
-      <Breadcrumb />
-
-      <div className="mt-4">
-        <PageHeading title={def.title} intro={def.blurb} />
-      </div>
-
-      <p className="text-13 text-ink-softer mt-4">
-        {total} {total === 1 ? def.singular : `${def.singular}s`}
-        {def.publishable && drafts > 0 ? ` · ${drafts} in draft` : ""}
-      </p>
+      <PageHeading
+        title={def.title}
+        intro={def.blurb}
+        count={`${total} ${total === 1 ? def.singular : `${def.singular}s`}${
+          def.publishable && drafts > 0 ? ` · ${drafts} in draft` : ""
+        }`}
+        back={{ href: "/admin/content", label: "Content" }}
+      />
 
       {def.publishable ? (
-        <nav
-          className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2"
-          aria-label={`Filter ${def.title}`}
-        >
-          <StateLink resource={def.slug} value={undefined} current={status}>
+        <FilterBar>
+          <FilterLink href={`/admin/content/${def.slug}`} active={!status}>
             All
-          </StateLink>
-          <StateLink resource={def.slug} value="published" current={status}>
-            Live
-          </StateLink>
-          <StateLink resource={def.slug} value="draft" current={status}>
-            Draft
-          </StateLink>
-          <StateLink resource={def.slug} value="archived" current={status}>
-            Archived
-          </StateLink>
-
-          <form
-            method="GET"
-            action={`/admin/content/${def.slug}`}
-            className="ml-auto flex items-center gap-2"
+          </FilterLink>
+          <FilterLink
+            href={`/admin/content/${def.slug}?status=published`}
+            active={status === "published"}
           >
-            {status ? (
-              <input type="hidden" name="status" value={status} />
-            ) : null}
-            <label htmlFor="q" className="u-label text-ink-faint">
-              Search
-            </label>
-            <input
-              id="q"
-              name="q"
-              defaultValue={q ?? ""}
-              className="min-h-9 w-52 rounded-[var(--radius-input)] border border-[var(--ink-hairline-strong)] bg-paper px-3 text-14"
-            />
-            <button
-              type="submit"
-              className="u-label min-h-9 rounded-full border border-[var(--ink-hairline-strong)] px-3 text-ink-soft hover:border-ink hover:text-ink"
-            >
-              Go
-            </button>
-          </form>
-        </nav>
+            Live
+          </FilterLink>
+          <FilterLink
+            href={`/admin/content/${def.slug}?status=draft`}
+            active={status === "draft"}
+          >
+            Draft
+          </FilterLink>
+          <FilterLink
+            href={`/admin/content/${def.slug}?status=archived`}
+            active={status === "archived"}
+          >
+            Archived
+          </FilterLink>
+          <SearchField
+            action={`/admin/content/${def.slug}`}
+            defaultValue={q}
+            placeholder={`Search ${def.title.toLowerCase()}`}
+            hidden={{ status }}
+          />
+        </FilterBar>
       ) : null}
 
       <DataTable
         columns={[
-          "Name",
-          ...def.columns.map((c) => c.label),
-          ...(def.publishable ? ["State", "Change"] : []),
+          { label: "Name" },
+          ...def.columns.map((c) => ({
+            label: c.label,
+            numeric: c.numeric,
+          })),
+          ...(def.publishable ? [{ label: "State" }, { label: "Change" }] : []),
         ]}
         empty={
           q
-            ? `No ${def.singular}s match that search.`
-            : `No ${def.singular}s yet.`
+            ? { title: `No ${def.singular}s match that search.` }
+            : {
+                title: `No ${def.singular}s yet.`,
+                hint: "A new record starts as a draft, invisible to the public until you publish it.",
+              }
         }
       >
         {rows.map((row, i) => {
@@ -182,25 +178,24 @@ export default async function AdminResourceListPage({
 
           return (
             <Row key={id}>
-              <Cell label="Name">
-                <span className="text-ink">{name}</span>
-                {slug ? (
-                  <span className="text-13 text-ink-softer block">{slug}</span>
-                ) : null}
-                {/*
-                  A link to the live page, only where the record is actually
-                  published — a link to a draft's URL would 404, and the rule
-                  on this project is that no control goes nowhere.
-                */}
-                {def.publicPath && slug && state === "published" ? (
-                  <Link
-                    href={def.publicPath(slug)}
-                    className="u-label text-ink-softer mt-1 inline-block underline underline-offset-4 hover:text-ink"
-                  >
-                    view
-                  </Link>
-                ) : null}
-              </Cell>
+              {/*
+                Name and slug on one line. Stacked — with a "view" link under
+                them — this cell was three lines tall and every row came out
+                at 72px, which showed six of forty-seven tours on a laptop.
+                The slug is secondary text beside the name; the link to the
+                live page moved to the actions column, where the other
+                controls are.
+              */}
+              <NameCell
+                label="Name"
+                title={name}
+                secondary={slug}
+                href={
+                  def.publicPath && slug && state === "published"
+                    ? def.publicPath(slug)
+                    : undefined
+                }
+              />
 
               {def.columns.map((c) => (
                 <Cell key={c.key} label={c.label} numeric={c.numeric}>
@@ -213,14 +208,14 @@ export default async function AdminResourceListPage({
                   <Cell label="State">
                     {state ? <StatusPill status={state} /> : "—"}
                   </Cell>
-                  <Cell label="Change">
-                    <div className="flex flex-wrap gap-2">
+                  <Cell label="Change" tight>
+                    <div className="flex flex-nowrap items-center gap-1.5">
                       {state !== "published" ? (
                         <ActionForm
                           action={setPublishState}
                           hidden={{ resource: def.slug, id, action: "publish" }}
                         >
-                          <SubmitButton pendingLabel="…">Publish</SubmitButton>
+                          <IconAction icon="eye" label="Publish" />
                         </ActionForm>
                       ) : null}
                       {state === "published" ? (
@@ -232,9 +227,7 @@ export default async function AdminResourceListPage({
                             action: "unpublish",
                           }}
                         >
-                          <SubmitButton pendingLabel="…">
-                            Unpublish
-                          </SubmitButton>
+                          <IconAction icon="eyeOff" label="Unpublish" />
                         </ActionForm>
                       ) : null}
                       {state !== "archived" ? (
@@ -242,9 +235,7 @@ export default async function AdminResourceListPage({
                           action={setPublishState}
                           hidden={{ resource: def.slug, id, action: "archive" }}
                         >
-                          <SubmitButton variant="danger" pendingLabel="…">
-                            Archive
-                          </SubmitButton>
+                          <IconAction icon="archive" label="Archive" danger />
                         </ActionForm>
                       ) : null}
                     </div>
@@ -275,46 +266,6 @@ function renderValue(value: unknown, field: ResourceField): React.ReactNode {
   if (field.money && typeof value === "number") return formatINR(value);
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
   return String(value);
-}
-
-function Breadcrumb() {
-  return (
-    <p className="u-label">
-      <Link href="/admin/content" className="text-ink-faint hover:text-ink">
-        ← Content
-      </Link>
-    </p>
-  );
-}
-
-function StateLink({
-  resource,
-  value,
-  current,
-  children,
-}: {
-  resource: string;
-  value: string | undefined;
-  current: string | undefined;
-  children: React.ReactNode;
-}) {
-  const href = value
-    ? `/admin/content/${resource}?status=${value}`
-    : `/admin/content/${resource}`;
-  const active = current === value;
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={
-        active
-          ? "u-label rounded-full bg-ink px-3 py-1.5 text-night-text"
-          : "u-label rounded-full px-3 py-1.5 text-ink-soft hover:text-ink"
-      }
-    >
-      {children}
-    </Link>
-  );
 }
 
 /**

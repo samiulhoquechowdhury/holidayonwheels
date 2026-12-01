@@ -297,3 +297,139 @@ export async function setPublishState(
   revalidatePath("/admin");
   return { ok: true };
 }
+
+/* ===================================================================== */
+/* The inbox: enquiries and trip requests                                */
+/* ===================================================================== */
+
+/**
+ * These replace the four actions in `src/app/admin/actions.ts`.
+ *
+ * That file talks to Supabase through `src/lib/enquiries.ts` and
+ * `src/lib/trips.ts`, and the Supabase project is gone — the URL in
+ * `.env.local` is a placeholder that resolves to nothing. So those two
+ * screens were not merely styled differently from the rest of the office,
+ * they were reading from a database that does not exist and would have shown
+ * an empty inbox however many enquiries had come in.
+ *
+ * Everything now goes through the same API as bookings, users and content,
+ * which means one session check, one audit trail, and one place where "who
+ * may change this" is decided.
+ */
+
+const triageSchema = z.object({
+  id: z.string().uuid(),
+  staffNotes: z.string().max(8000).optional(),
+});
+
+const enquiryStatusSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(["new", "in_progress", "closed"]),
+});
+
+const tripStatusSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum([
+    "new",
+    "in_progress",
+    "quoted",
+    "confirmed",
+    "lost",
+    "closed",
+  ]),
+});
+
+export async function setEnquiryStatus(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOffice();
+
+  const parsed = enquiryStatusSchema.safeParse({
+    id: formData.get("id"),
+    status: formData.get("status"),
+  });
+  if (!parsed.success) return { ok: false, error: "That status is not valid." };
+
+  const result = await apiFetch(`/enquiries/${parsed.data.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: parsed.data.status }),
+  });
+  if (!result.ok) return failed(result.error);
+
+  revalidatePath("/admin/enquiries");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function setEnquiryNotes(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOffice();
+
+  const parsed = triageSchema.safeParse({
+    id: formData.get("id"),
+    staffNotes: String(formData.get("staffNotes") ?? ""),
+  });
+  if (!parsed.success) return { ok: false, error: "That note is too long." };
+
+  const result = await apiFetch(`/enquiries/${parsed.data.id}`, {
+    method: "PATCH",
+    /* Empty clears the note rather than storing "". */
+    body: JSON.stringify({
+      staffNotes: parsed.data.staffNotes?.trim() || null,
+    }),
+  });
+  if (!result.ok) return failed(result.error);
+
+  revalidatePath("/admin/enquiries");
+  return { ok: true };
+}
+
+export async function setTripStatus(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOffice();
+
+  const parsed = tripStatusSchema.safeParse({
+    id: formData.get("id"),
+    status: formData.get("status"),
+  });
+  if (!parsed.success) return { ok: false, error: "That status is not valid." };
+
+  const result = await apiFetch(`/trip-requests/${parsed.data.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: parsed.data.status }),
+  });
+  if (!result.ok) return failed(result.error);
+
+  revalidatePath("/admin/trips");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function setTripNotes(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOffice();
+
+  const parsed = triageSchema.safeParse({
+    id: formData.get("id"),
+    staffNotes: String(formData.get("staffNotes") ?? ""),
+  });
+  if (!parsed.success) return { ok: false, error: "That note is too long." };
+
+  const result = await apiFetch(`/trip-requests/${parsed.data.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      staffNotes: parsed.data.staffNotes?.trim() || null,
+    }),
+  });
+  if (!result.ok) return failed(result.error);
+
+  revalidatePath("/admin/trips");
+  return { ok: true };
+}

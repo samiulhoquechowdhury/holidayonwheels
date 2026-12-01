@@ -468,3 +468,18 @@ export const amenityCreate = createInsertSchema(t.amenities)
   .omit({ createdAt: true, updatedAt: true })
   .strict();
 export const amenityUpdate = amenityCreate.partial().omit({ key: true });
+
+/* ---------------------------------------------------------------------- */
+/* The fleet                                                              */
+/* ---------------------------------------------------------------------- */
+
+export const vehicleCreate = createInsertSchema(t.vehicles, {
+  slug,
+  /* Comfortable heads with luggage, not registration capacity. 60 is a coach;
+     above that somebody has typed a phone number into the seats box. */
+  seats: z.number().int().positive().max(60),
+  surcharge: rupees,
+})
+  .omit(SERVER_OWNED)
+  .strict();
+export const vehicleUpdate = vehicleCreate.partial();

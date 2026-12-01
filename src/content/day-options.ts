@@ -1640,7 +1640,7 @@ type Vehicle = {
   seats: number;
 };
 
-const FLEET: Vehicle[] = [
+export const FLEET: Vehicle[] = [
   {
     id: "veh-sedan",
     name: "A sedan",

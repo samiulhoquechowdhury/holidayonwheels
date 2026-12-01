@@ -619,6 +619,63 @@ export const cafes = pgTable(
 );
 
 /* ======================================================================= */
+/* The fleet                                                               */
+/* ======================================================================= */
+
+/**
+ * The vehicles a party can be driven in.
+ *
+ * ## Why this is a table now
+ *
+ * It was a `FLEET` array hard-coded in `src/content/day-options.ts`, which
+ * meant the office could not add a vehicle, retire one, or change a
+ * surcharge without a developer and a deploy. Those are the three things
+ * that actually change about a fleet.
+ *
+ * ## `surcharge`, not `price`
+ *
+ * The number is what this vehicle adds to a day over the cheapest one that
+ * fits the party — the planner computes the difference at quote time and the
+ * smallest usable vehicle comes out at zero. Storing it as `price` invited
+ * reading it as the day rate, which it is not.
+ *
+ * ## `seats` means comfortable heads, with luggage
+ *
+ * Not the registration capacity. A 12-seat tempo traveller carries twelve
+ * people and their bags on a hill road; a 5-seat SUV does not carry five
+ * adults with five suitcases, and quoting it for that is how a trip starts
+ * with somebody's case on their lap for six hours.
+ */
+export const vehicles = pgTable(
+  "vehicles",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    blurb: text("blurb").notNull(),
+
+    /** Comfortable heads, with luggage. See the note above. */
+    seats: integer("seats").notNull(),
+    /** Added per day over the cheapest vehicle that fits the party. */
+    surcharge: integer("surcharge").notNull().default(0),
+
+    heroAlt: text("hero_alt").notNull(),
+    image: text("image"),
+
+    status: publishState("status").notNull().default("published"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...stamps(),
+  },
+  (t) => [
+    index("vehicles_status_idx").on(t.status, t.sortOrder),
+    /* Ordered by capacity in every list the planner builds. */
+    index("vehicles_seats_idx").on(t.seats),
+    check("vehicles_seats_positive", sql`${t.seats} > 0`),
+    check("vehicles_surcharge_nonneg", sql`${t.surcharge} >= 0`),
+  ],
+);
+
+/* ======================================================================= */
 /* Journal                                                                 */
 /* ======================================================================= */
 

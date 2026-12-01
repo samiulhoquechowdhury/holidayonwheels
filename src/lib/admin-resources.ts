@@ -122,6 +122,20 @@ export const RESOURCES: ResourceDef[] = [
     publicPath: (slug) => `/activities/${slug}`,
   },
   {
+    slug: "vehicles",
+    title: "Vehicles",
+    singular: "vehicle",
+    blurb:
+      "The fleet a party can be driven in. Seats mean comfortable heads with luggage, not registration capacity — quoting a 5-seat SUV for five adults with five cases is how a trip starts with a case on somebody's lap.",
+    titleField: "name",
+    columns: [
+      { key: "seats", label: "Seats", numeric: true },
+      { key: "surcharge", label: "Surcharge", numeric: true, money: true },
+      { key: "slug", label: "Key" },
+    ],
+    publishable: true,
+  },
+  {
     slug: "destinations",
     title: "Destinations",
     singular: "destination",

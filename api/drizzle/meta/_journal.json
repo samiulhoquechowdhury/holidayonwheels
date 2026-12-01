@@ -22,6 +22,13 @@
       "when": 1795812448602,
       "tag": "0002_open_living_mummy",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796152649132,
+      "tag": "0003_conscious_forgotten_one",
+      "breakpoints": true
     }
   ]
 }

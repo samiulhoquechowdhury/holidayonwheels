@@ -35,6 +35,7 @@ import {
   PLACE_OPTIONS,
   GATEWAY_POINTS,
   STAY_AMENITIES,
+  FLEET,
 } from "@/content/day-options";
 import { days as dayTemplates } from "@/content/day-library";
 import { getRoute, maxDaysFor } from "@/content/routes";
@@ -86,6 +87,8 @@ const payload = {
   gatewayPoints: GATEWAY_POINTS,
   dayTemplates,
   stayAmenities: STAY_AMENITIES,
+  /* The vehicles a party can be driven in. A table now, not an array. */
+  vehicles: FLEET,
 
   /*
    * `getRoute` and `localGuideFor` are per-state accessors, so they are

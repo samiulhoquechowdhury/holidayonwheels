@@ -381,3 +381,24 @@ contentRouter.use(
     updateSchema: v.amenityUpdate,
   }),
 );
+
+contentRouter.use(
+  "/vehicles",
+  resourceRouter({
+    name: "vehicles",
+    table: t.vehicles,
+    idColumn: t.vehicles.id,
+    slugColumn: t.vehicles.slug,
+    labelColumn: t.vehicles.name,
+    statusColumn: t.vehicles.status,
+    searchColumns: [t.vehicles.name, t.vehicles.slug],
+    /*
+     * Smallest first. The planner offers the cheapest vehicle that fits the
+     * party, so capacity is the order an operator thinks in — not the
+     * alphabet, which would put "A mini coach" above "A sedan".
+     */
+    defaultOrder: [asc(t.vehicles.seats), asc(t.vehicles.surcharge)],
+    createSchema: v.vehicleCreate,
+    updateSchema: v.vehicleUpdate,
+  }),
+);

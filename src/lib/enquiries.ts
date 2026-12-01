@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
-import { db } from "@/lib/supabase";
+import { apiFetch } from "@/lib/api";
 import { getDestinationBySlug } from "@/content/destinations";
 import type { StateSlug } from "@/content/types";
 
@@ -77,9 +77,6 @@ export async function saveEnquiry(raw: unknown): Promise<SaveResult> {
     return { ok: false, reason: "invalid", errors };
   }
 
-  const client = db();
-  if (!client) return { ok: false, reason: "unconfigured" };
-
   const value = parsed.data;
   /*
    * An unknown state slug is dropped rather than rejected. It is an optional
@@ -93,93 +90,58 @@ export async function saveEnquiry(raw: unknown): Promise<SaveResult> {
 
   const party = Number.parseInt(value.party, 10);
 
-  const { error } = await client.from("enquiries").insert({
-    name: value.name,
-    email: value.email,
-    phone: value.phone || null,
-    state,
-    month: value.month || null,
-    party_size: Number.isFinite(party) && party > 0 ? party : null,
-    message: value.message,
-    source: "contact",
+  /*
+   * Posted to the API, not to Supabase.
+   *
+   * This wrote into a Supabase project that no longer exists — the URL in
+   * `.env.local` is the placeholder from `.env.example` — so every contact
+   * form submission since has gone nowhere, while the admin read Postgres
+   * and showed an empty inbox. The two halves of the system were pointed at
+   * different databases, one of them imaginary.
+   *
+   * `asUser: false` because the sender is a member of the public with no
+   * session; the endpoint is deliberately open. See `routes/intake.ts`.
+   */
+  const result = await apiFetch("/enquiries", {
+    method: "POST",
+    asUser: false,
+    body: JSON.stringify({
+      name: value.name,
+      email: value.email,
+      phone: value.phone || null,
+      state,
+      month: value.month || null,
+      partySize: Number.isFinite(party) && party > 0 ? party : null,
+      message: value.message,
+      source: "contact",
+    }),
   });
 
-  if (error) {
-    console.error("[enquiries] insert failed:", error.message);
-    return { ok: false, reason: "failed" };
+  if (!result.ok) {
+    console.error(
+      "[enquiries] save failed:",
+      result.error.code,
+      result.error.message,
+    );
+    /*
+     * `unconfigured` is kept for the one case it still describes: the API
+     * being unreachable means nothing can be stored, and the form says so
+     * rather than claiming it sent something.
+     */
+    return {
+      ok: false,
+      reason:
+        result.error.code === "api_unreachable" ? "unconfigured" : "failed",
+    };
   }
 
   return { ok: true };
 }
 
-/** Every enquiry, newest first. Admin only — this is unfiltered customer data. */
-export async function listEnquiries(limit = 200): Promise<EnquiryRow[]> {
-  const client = db();
-  if (!client) return [];
-
-  const { data, error } = await client
-    .from("enquiries")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    console.error("[enquiries] list failed:", error.message);
-    return [];
-  }
-  return (data ?? []) as EnquiryRow[];
-}
-
-export async function setEnquiryStatus(
-  id: string,
-  status: EnquiryStatus,
-): Promise<boolean> {
-  const client = db();
-  if (!client) return false;
-
-  const { error } = await client
-    .from("enquiries")
-    .update({
-      status,
-      /* Stamped when it leaves 'new', cleared if it is reopened. */
-      handled_at: status === "new" ? null : new Date().toISOString(),
-    })
-    .eq("id", id);
-
-  if (error) {
-    console.error("[enquiries] status update failed:", error.message);
-    return false;
-  }
-  return true;
-}
-
-export async function setEnquiryNotes(
-  id: string,
-  notes: string,
-): Promise<boolean> {
-  const client = db();
-  if (!client) return false;
-
-  const { error } = await client
-    .from("enquiries")
-    .update({ staff_notes: notes.slice(0, 4000) || null })
-    .eq("id", id);
-
-  if (error) {
-    console.error("[enquiries] notes update failed:", error.message);
-    return false;
-  }
-  return true;
-}
-
-/** Counts for the admin's own landing screen. */
-export async function enquiryCounts(): Promise<Record<EnquiryStatus, number>> {
-  const rows = await listEnquiries(1000);
-  const counts: Record<EnquiryStatus, number> = {
-    new: 0,
-    in_progress: 0,
-    closed: 0,
-  };
-  for (const row of rows) counts[row.status] += 1;
-  return counts;
-}
+/*
+ * `listEnquiries`, `setEnquiryStatus` and `setEnquiryNotes` were here and are
+ * gone. They read and wrote Supabase for the old admin screens; those screens
+ * now read the API, which is also where the office's status and notes changes
+ * go. Keeping Supabase versions beside them would be two ways to change one
+ * row, and only one of them audited.
+ */

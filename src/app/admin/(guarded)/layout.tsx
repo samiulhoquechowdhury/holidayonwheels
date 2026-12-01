@@ -97,11 +97,14 @@ export default async function AdminLayout({
             before hydration, needs no state, and the browser owns the
             expanded/collapsed semantics.
 
-            It is closed by default and forced open from `lg` in CSS — there
-            is no CSS for the `open` attribute, so this cannot be a Tailwind
-            variant. See `.nav-disclosure` in globals.css.
+            It ships **open**, so it is correct with no JavaScript at all and
+            on every width. The script immediately after it collapses it on a
+            narrow screen. Two earlier attempts failed: `lg:open` is not a
+            variant, and forcing `display:block` on the nav does not beat the
+            `::details-content` hiding a closed `<details>` applies — that one
+            rendered the desktop sidebar at zero height.
           */}
-          <details className="group nav-disclosure">
+          <details className="group nav-disclosure" open>
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-2 text-14 text-[var(--office-muted)] lg:hidden">
               Menu
               <Icon
@@ -112,6 +115,20 @@ export default async function AdminLayout({
             </summary>
             <SideNav role={user.role} />
           </details>
+
+          {/*
+            Placed after the element it acts on, so the node exists when this
+            runs — and before paint, so a phone never flashes the full menu
+            open and then closes it.
+          */}
+          <script
+            dangerouslySetInnerHTML={{
+              __html:
+                "if(matchMedia('(max-width:1023px)').matches){" +
+                "var d=document.currentScript.previousElementSibling;" +
+                "if(d&&d.tagName==='DETAILS')d.open=false;}",
+            }}
+          />
         </div>
 
         {/* --- Main column --------------------------------------------- */}

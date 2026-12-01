@@ -1077,19 +1077,23 @@
  *
  * `<details>` gives a working collapse with no JavaScript and no state, and
  * the browser owns the expanded/collapsed semantics. What it cannot express
- * is "always open above this width" — there is no CSS for the `open`
- * attribute, and the `lg:open` class this started with was not a real
- * variant, so the menu was permanently expanded and ate the whole first
- * screen on a phone.
+ * is "always open above this width".
  *
- * So: no `open` attribute (closed on a phone, which is what a phone wants),
- * and from `lg` the summary is removed and the nav forced visible. */
+ * Two attempts failed before this one. `lg:open` is not a Tailwind variant —
+ * there is no CSS for the `open` attribute — so the menu stayed expanded and
+ * filled a phone's first screen. Forcing `display: block` on the nav did not
+ * work either: a closed `<details>` hides its content through
+ * `::details-content`, which a rule on the child does not override, so the
+ * sidebar rendered at zero height on *desktop* instead.
+ *
+ * So the element ships with `open` set — correct everywhere, including with
+ * no JavaScript at all — and the inline script in the layout closes it on a
+ * narrow screen. All this rule does now is remove the summary where there is
+ * nothing to toggle.
+ */
 @media (min-width: 1024px) {
   .office .nav-disclosure > summary {
     display: none;
-  }
-  .office .nav-disclosure > nav {
-    display: block;
   }
 }
 

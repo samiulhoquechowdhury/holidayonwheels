@@ -585,6 +585,37 @@ async function main() {
   console.log(`[seed] amenities: ${Object.keys(stayAmenities).length}`);
 
   /* ===================================================================== */
+  /* The fleet                                                             */
+  /* ===================================================================== */
+
+  const fleet = arr<Json>(data.vehicles as Json[]);
+  for (const [i, v] of fleet.entries()) {
+    /*
+     * The content file's ids are already slugs ("veh-sedan"), so they carry
+     * over as the URL key rather than being regenerated — anything that
+     * referenced a vehicle by id keeps resolving.
+     */
+    const values = {
+      slug: String(v.id ?? `vehicle-${i}`),
+      name: v.name as string,
+      blurb: v.blurb as string,
+      seats: v.seats as number,
+      /* `price` in the content file is the surcharge. See the column note. */
+      surcharge: (v.price as number) ?? 0,
+      heroAlt:
+        (v.heroAlt as string) ?? `${v.name as string}, for hire with a driver`,
+      image: (v.image as string) ?? null,
+      sortOrder: i,
+      status: "published" as const,
+    };
+    await db
+      .insert(s.vehicles)
+      .values(values)
+      .onConflictDoUpdate({ target: s.vehicles.slug, set: values });
+  }
+  console.log(`[seed] vehicles: ${fleet.length}`);
+
+  /* ===================================================================== */
   /* The first admin                                                       */
   /* ===================================================================== */
 

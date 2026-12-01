@@ -39,7 +39,14 @@ export type IconName =
   | "check"
   | "archive"
   | "eye"
-  | "eyeOff";
+  | "eyeOff"
+  | "car"
+  | "bed"
+  | "bike"
+  | "ticket"
+  | "compass"
+  | "map"
+  | "sun";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   /* Dashboard — a dial, because this screen is a read-out. */
@@ -132,6 +139,57 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <rect x="3.5" y="4" width="17" height="4.5" rx="1" />
       <path d="M5.5 8.5V19a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V8.5" />
       <path d="M10 12.5h4" />
+    </>
+  ),
+  /* The fleet. A three-quarter van silhouette reads as "vehicle" at 18px in
+     a way a side-on car does not. */
+  car: (
+    <>
+      <path d="M3 13.5h18" />
+      <path d="M5.5 13.5 7 7.2A1.6 1.6 0 0 1 8.6 6h6.8a1.6 1.6 0 0 1 1.6 1.2l1.5 6.3" />
+      <path d="M3 13.5V18a.8.8 0 0 0 .8.8h1.7a.8.8 0 0 0 .8-.8v-1.2" />
+      <path d="M21 13.5V18a.8.8 0 0 1-.8.8h-1.7a.8.8 0 0 1-.8-.8v-1.2" />
+      <path d="M7 16.3h.01M17 16.3h.01" />
+    </>
+  ),
+  bed: (
+    <>
+      <path d="M3 18V7" />
+      <path d="M3 11.5h18V18" />
+      <path d="M3 15h18" />
+      <path d="M7.5 11.5V9.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.7" />
+    </>
+  ),
+  bike: (
+    <>
+      <circle cx="5.5" cy="16.5" r="3" />
+      <circle cx="18.5" cy="16.5" r="3" />
+      <path d="M5.5 16.5 9.5 8h3.5l2.5 8.5" />
+      <path d="M9 8h5" />
+    </>
+  ),
+  ticket: (
+    <>
+      <path d="M3.5 8.5V6.6a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v1.9a2.2 2.2 0 0 0 0 7v1.9a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-1.9a2.2 2.2 0 0 0 0-7Z" />
+      <path d="M12 6v2M12 11v2M12 16v2" />
+    </>
+  ),
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m14.8 9.2-1.4 4.2-4.2 1.4 1.4-4.2 4.2-1.4Z" />
+    </>
+  ),
+  map: (
+    <>
+      <path d="M9 4.5 3.5 6.8V19.5L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8 9 4.5Z" />
+      <path d="M9 4.5v12.7M15 6.8v12.7" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" />
     </>
   ),
   eye: (

@@ -12,6 +12,7 @@ import { bookingsRouter } from "./routes/bookings";
 import { usersRouter } from "./routes/users";
 import { officeRouter } from "./routes/office";
 import { accountRouter } from "./routes/account";
+import { intakeRouter } from "./routes/intake";
 
 /**
  * The API, as an Express app — built but not listening.
@@ -123,6 +124,13 @@ export function createApp() {
   /* --- Resources ------------------------------------------------------- */
 
   app.use("/api/v1", contentRouter);
+  /*
+   * The public site's two write paths: the contact form and the planner.
+   * Mounted before the office router so its open POSTs are not shadowed by
+   * the staff-only GETs on the same paths.
+   */
+  app.use("/api/v1", intakeRouter);
+
   app.use("/api/v1/bookings", bookingsRouter);
   app.use("/api/v1/users", usersRouter);
   app.use("/api/v1/account", accountRouter);

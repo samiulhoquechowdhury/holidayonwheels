@@ -1,10 +1,23 @@
 import type { Metadata } from "next";
-import { listEnquiries, type EnquiryStatus } from "@/lib/enquiries";
+import { apiFetch } from "@/lib/api";
 import { getDestinationName } from "@/content/destinations";
 import type { StateSlug } from "@/content/types";
-import { StatusPicker } from "@/components/admin/StatusPicker";
-import { NotesBox } from "@/components/admin/NotesBox";
-import { updateEnquiryStatus, updateEnquiryNotes } from "../../actions";
+import {
+  PageHeading,
+  StatCard,
+  FilterBar,
+  FilterLink,
+  SearchField,
+  StatusPill,
+  LoadError,
+} from "@/components/admin/Shell";
+import {
+  ActionForm,
+  SubmitSelect,
+  SubmitButton,
+} from "@/components/admin/ActionForm";
+import { Icon } from "@/components/admin/icons";
+import { setEnquiryStatus, setEnquiryNotes } from "../office-actions";
 
 export const metadata: Metadata = {
   title: "Enquiries",
@@ -15,108 +28,259 @@ export const metadata: Metadata = {
    than no list: it is a list that is quietly wrong. */
 export const dynamic = "force-dynamic";
 
-const STATUSES = [
-  { value: "new", label: "New" },
-  { value: "in_progress", label: "Working" },
-  { value: "closed", label: "Closed" },
-] as const satisfies readonly { value: EnquiryStatus; label: string }[];
+type Enquiry = {
+  id: string;
+  createdAt: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  state: string | null;
+  month: string | null;
+  partySize: number | null;
+  message: string;
+  source: string;
+  status: "new" | "in_progress" | "closed";
+  staffNotes: string | null;
+  handledAt: string | null;
+};
 
 /**
  * Every contact-form message.
  *
- * One card per enquiry rather than a table, because the message is the point
- * and a message does not fit in a cell. A table of forty rows with the body
- * truncated to forty characters would make the operator open every one to
- * find out which matter.
+ * ## Why this is cards and not the table the rest of the office uses
  *
- * Sorted newest first and *not* grouped by status: the office works this top
- * to bottom, and a closed enquiry from this morning is still useful context
- * beside a new one from this afternoon.
+ * The message is the point, and a message does not fit in a cell. A table of
+ * forty rows with the body truncated to forty characters would make an
+ * operator open every one to find out which matter — so the row *is* the
+ * message, and the metadata sits around it.
+ *
+ * This is the one screen in the office where the dense table is the wrong
+ * form, and it is worth saying so rather than letting it look like an
+ * oversight.
+ *
+ * ## What changed besides the styling
+ *
+ * It read from Supabase, through `src/lib/enquiries.ts`. That project is
+ * gone — the URL left in `.env.local` resolves to nothing — so this screen
+ * was not just visually out of step with the rest of the admin, it was
+ * showing an empty inbox no matter how many enquiries had arrived. It now
+ * reads the same Postgres as everything else, through the API.
  */
-export default async function EnquiriesPage() {
-  const rows = await listEnquiries();
-  const open = rows.filter((row) => row.status !== "closed").length;
+export default async function EnquiriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; q?: string; mine?: string }>;
+}) {
+  const { status, q, mine } = await searchParams;
+
+  const params = new URLSearchParams({ limit: "100" });
+  if (status) params.set("status", status);
+  if (q) params.set("q", q);
+  if (mine) params.set("mine", mine);
+
+  const result = await apiFetch<Enquiry[]>(`/enquiries?${params}`);
+
+  if (!result.ok) {
+    return (
+      <>
+        <PageHeading title="Enquiries" />
+        <LoadError what="enquiries" message={result.error.message} />
+      </>
+    );
+  }
+
+  const rows = result.data;
+  const total =
+    (result.meta as { total?: number } | undefined)?.total ?? rows.length;
+  const open = rows.filter((r) => r.status !== "closed").length;
+  const unread = rows.filter((r) => r.status === "new").length;
 
   return (
     <>
-      <header className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="text-28">Enquiries</h1>
-        <p className="u-num text-16 text-ink-soft">
-          {rows.length} total · {open} open
-        </p>
-      </header>
+      <PageHeading
+        title="Enquiries"
+        intro="Messages from the contact form, newest first."
+      />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard
+          label="Total"
+          icon="inbox"
+          value={String(total)}
+          hint="matching this filter"
+        />
+        <StatCard
+          label="Open"
+          icon="route"
+          value={String(open)}
+          hint="not yet closed"
+        />
+        <StatCard
+          label="Unopened"
+          icon="alert"
+          value={String(unread)}
+          hint="nobody has looked at these"
+          tone="attention"
+        />
+      </div>
+
+      <div className="mt-6">
+        <FilterBar>
+          <FilterLink href="/admin/enquiries" active={!status && !mine}>
+            All
+          </FilterLink>
+          <FilterLink
+            href="/admin/enquiries?status=new"
+            active={status === "new"}
+          >
+            New
+          </FilterLink>
+          <FilterLink
+            href="/admin/enquiries?status=in_progress"
+            active={status === "in_progress"}
+          >
+            Working
+          </FilterLink>
+          <FilterLink
+            href="/admin/enquiries?status=closed"
+            active={status === "closed"}
+          >
+            Closed
+          </FilterLink>
+          <FilterLink href="/admin/enquiries?mine=1" active={mine === "1"}>
+            Mine
+          </FilterLink>
+          <SearchField
+            action="/admin/enquiries"
+            defaultValue={q}
+            placeholder="name, email, message"
+            hidden={{ status, mine }}
+          />
+        </FilterBar>
+      </div>
 
       {rows.length === 0 ? (
-        <p className="mt-8 max-w-prose text-16 text-ink-soft">
-          Nothing yet. Messages from the contact form land here the moment they
-          are sent.
-        </p>
+        <div className="rounded-lg border border-dashed border-[var(--office-line-strong)] bg-[var(--office-surface)] px-6 py-14 text-center">
+          <p className="text-16 text-[var(--office-text)]">
+            {q || status || mine
+              ? "No enquiries match that filter."
+              : "Nothing yet."}
+          </p>
+          <p className="mx-auto mt-2 max-w-sm text-14 text-[var(--office-muted)]">
+            {q || status || mine
+              ? "Try a different status, or clear the search."
+              : "Messages from the contact form land here the moment they are sent."}
+          </p>
+        </div>
       ) : (
-        <ul className="mt-8 flex flex-col gap-4">
+        <ul className="flex flex-col gap-3">
           {rows.map((row) => (
             <li
               key={row.id}
-              className="rounded-[var(--radius-card)] border border-[var(--ink-hairline)] bg-paper p-5"
+              className="rounded-lg border border-[var(--office-line)] bg-[var(--office-surface)] p-4"
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-                <h2 className="text-18">{row.name}</h2>
-                <p className="u-num text-14 text-ink-faint">
-                  {new Date(row.created_at).toLocaleString("en-IN", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </p>
-              </div>
-
-              {/* Contact details as links, because the next thing the operator
-                  does after reading this is reply to it. */}
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-16">
+              {/* --- Who, and when ---------------------------------- */}
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-14 font-medium text-[var(--office-text)]">
+                  {row.name}
+                </span>
                 <a
                   href={`mailto:${row.email}`}
-                  className="text-ink underline underline-offset-4"
+                  className="text-13 text-[var(--office-muted)] underline decoration-transparent underline-offset-4 transition-colors hover:decoration-[var(--office-line-strong)]"
                 >
                   {row.email}
                 </a>
                 {row.phone ? (
                   <a
-                    href={`tel:${row.phone.replace(/\s+/g, "")}`}
-                    className="u-num text-ink underline underline-offset-4"
+                    href={`tel:${row.phone}`}
+                    className="u-num text-13 text-[var(--office-muted)]"
                   >
                     {row.phone}
                   </a>
                 ) : null}
-              </p>
 
-              <p className="u-label mt-3 text-ink-faint">
-                {[
-                  row.state
-                    ? getDestinationName(row.state as StateSlug)
-                    : "No state given",
-                  row.month || "No month given",
-                  row.party_size ? `${row.party_size} travelling` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+                <span className="ml-auto flex items-center gap-2">
+                  <StatusPill status={row.status} />
+                  <time
+                    dateTime={row.createdAt}
+                    className="text-12 text-[var(--office-faint)]"
+                  >
+                    {formatWhen(row.createdAt)}
+                  </time>
+                </span>
+              </div>
 
-              {/* `whitespace-pre-line` so the paragraphs somebody typed stay
-                  the paragraphs they typed. */}
-              <p className="mt-4 max-w-prose text-16 whitespace-pre-line text-ink-soft">
+              {/* --- What they asked for ---------------------------- */}
+              {row.state || row.month || row.partySize ? (
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-[var(--office-faint)]">
+                  {row.state ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="layers" size={14} />
+                      {getDestinationName(row.state as StateSlug)}
+                    </span>
+                  ) : null}
+                  {row.month ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="calendar" size={14} />
+                      {row.month}
+                    </span>
+                  ) : null}
+                  {row.partySize ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="users" size={14} />
+                      {row.partySize}{" "}
+                      {row.partySize === 1 ? "traveller" : "travellers"}
+                    </span>
+                  ) : null}
+                  {row.source !== "contact" ? (
+                    <span className="u-label rounded bg-[var(--office-sunken)] px-1.5 py-0.5 text-[10px]">
+                      {row.source.replace(/-/g, " ")}
+                    </span>
+                  ) : null}
+                </p>
+              ) : null}
+
+              {/* --- The message ------------------------------------ */}
+              <p className="mt-3 text-14 whitespace-pre-wrap text-[var(--office-text)]">
                 {row.message}
               </p>
 
-              <div className="mt-5 grid gap-5 border-t border-[var(--ink-hairline)] pt-5 lg:grid-cols-[auto_1fr] lg:gap-8">
-                <StatusPicker
-                  id={row.id}
-                  value={row.status}
-                  options={STATUSES}
-                  onChange={updateEnquiryStatus}
-                />
-                <NotesBox
-                  id={row.id}
-                  initial={row.staff_notes ?? ""}
-                  onSave={updateEnquiryNotes}
-                />
+              {/* --- What the office does about it ------------------ */}
+              <div className="mt-4 flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-[var(--office-line)] pt-3">
+                <ActionForm action={setEnquiryStatus} hidden={{ id: row.id }}>
+                  <SubmitSelect
+                    name="status"
+                    label={`Status for the enquiry from ${row.name}`}
+                    defaultValue={row.status}
+                    options={[
+                      { value: "new", label: "New" },
+                      { value: "in_progress", label: "Working on it" },
+                      { value: "closed", label: "Closed" },
+                    ]}
+                  />
+                </ActionForm>
+
+                <ActionForm
+                  action={setEnquiryNotes}
+                  hidden={{ id: row.id }}
+                  className="min-w-0 flex-1"
+                  successMessage="Saved."
+                >
+                  <label htmlFor={`notes-${row.id}`} className="sr-only">
+                    Office notes for the enquiry from {row.name}
+                  </label>
+                  <div className="flex items-start gap-2">
+                    <textarea
+                      id={`notes-${row.id}`}
+                      name="staffNotes"
+                      rows={1}
+                      defaultValue={row.staffNotes ?? ""}
+                      placeholder="Office notes — never shown to the traveller"
+                      className="text-13 min-h-8 w-full resize-y rounded-md border border-[var(--office-line-strong)] bg-[var(--office-surface)] px-2.5 py-1.5 text-[var(--office-text)] placeholder:text-[var(--office-faint)]"
+                    />
+                    <SubmitButton>Save</SubmitButton>
+                  </div>
+                </ActionForm>
               </div>
             </li>
           ))}
@@ -124,4 +288,38 @@ export default async function EnquiriesPage() {
       )}
     </>
   );
+}
+
+/**
+ * "3 Dec" or "3 Dec 2026", built from parts rather than from
+ * `toLocaleDateString`.
+ *
+ * Intl output depends on the runtime's ICU data, and Node's need not match
+ * the browser's — which showed up elsewhere in this admin as a hydration
+ * mismatch. Formatting from the date's own numbers removes that whole class
+ * of difference.
+ */
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  const day = d.getDate();
+  const month = MONTHS[d.getMonth()] ?? "";
+  const year = d.getFullYear();
+  return year === new Date().getFullYear()
+    ? `${day} ${month}`
+    : `${day} ${month} ${year}`;
 }

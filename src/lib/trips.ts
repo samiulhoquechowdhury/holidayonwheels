@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
-import { db } from "@/lib/supabase";
+import { apiFetch } from "@/lib/api";
 
 /**
  * Trip requests: a completed run through the planner, stored.
@@ -90,7 +90,14 @@ export type SaveTripResult =
   | { ok: true; reference: string }
   | { ok: false; reason: "invalid" | "unconfigured" | "failed" };
 
-/** Store one completed itinerary. */
+/**
+ * Store one completed itinerary.
+ *
+ * Validation stays here, where the planner's own shape is known; only the
+ * storage moved. Everything crossing this boundary is re-validated against
+ * `tripSchema` because the client produced it, which is exactly why it is
+ * not trusted with it.
+ */
 export async function saveTrip(raw: unknown): Promise<SaveTripResult> {
   const parsed = tripSchema.safeParse(raw);
   if (!parsed.success) {
@@ -98,100 +105,70 @@ export async function saveTrip(raw: unknown): Promise<SaveTripResult> {
     return { ok: false, reason: "invalid" };
   }
 
-  const client = db();
-  if (!client) return { ok: false, reason: "unconfigured" };
-
   const v = parsed.data;
-  const { error } = await client.from("trip_requests").insert({
-    reference: v.reference,
-    state: v.state,
-    state_name: v.stateName,
-    party: v.party,
-    start_date: v.startDate,
-    end_date: v.endDate,
-    nights: v.nights,
-    adults: v.adults,
-    children: v.children,
-    child_ages: v.childAges,
-    lead_name: v.lead.name,
-    lead_email: v.lead.email,
-    lead_phone: v.lead.phone,
-    companions: v.companions,
-    traveller_notes: v.notes || null,
-    selections: v.selections,
-    plan: v.plan,
-    total: v.total,
-    deposit: v.deposit,
+
+  /*
+   * Posted to the API, not to Supabase.
+   *
+   * This wrote into a Supabase project that no longer exists, so every
+   * itinerary sent from the planner went nowhere while the admin read
+   * Postgres and showed an empty list. `asUser: false` because the traveller
+   * has no session and must not need one — see `routes/intake.ts`.
+   */
+  const result = await apiFetch<{ reference: string }>("/trip-requests", {
+    method: "POST",
+    asUser: false,
+    body: JSON.stringify({
+      reference: v.reference,
+      state: v.state,
+      stateName: v.stateName,
+      party: v.party,
+      startDate: v.startDate,
+      endDate: v.endDate,
+      nights: v.nights,
+      adults: v.adults,
+      children: v.children,
+      childAges: v.childAges,
+      leadName: v.lead.name,
+      leadEmail: v.lead.email,
+      leadPhone: v.lead.phone,
+      companions: v.companions,
+      travellerNotes: v.notes || null,
+      selections: v.selections,
+      plan: v.plan,
+      total: v.total,
+      deposit: v.deposit,
+    }),
   });
 
-  if (error) {
+  if (!result.ok) {
     /*
-     * 23505 is unique_violation on `reference`, which means this exact plan
-     * is already stored — a double-submit, or a reload of the send. The row
-     * the traveller cares about exists, so this is success, not failure.
+     * A duplicate reference means this exact plan is already stored — a
+     * double submit, or a reload of the send. The row the traveller cares
+     * about exists, so this is success, not failure. The API reports it as
+     * 409 `conflict`; it was Postgres's 23505 before.
      */
-    if (error.code === "23505") return { ok: true, reference: v.reference };
-    console.error("[trips] insert failed:", error.message);
-    return { ok: false, reason: "failed" };
+    if (result.status === 409) return { ok: true, reference: v.reference };
+
+    console.error(
+      "[trips] save failed:",
+      result.error.code,
+      result.error.message,
+    );
+    return {
+      ok: false,
+      reason:
+        result.error.code === "api_unreachable" ? "unconfigured" : "failed",
+    };
   }
 
   return { ok: true, reference: v.reference };
 }
 
-export async function listTrips(limit = 200): Promise<TripRow[]> {
-  const client = db();
-  if (!client) return [];
-
-  const { data, error } = await client
-    .from("trip_requests")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    console.error("[trips] list failed:", error.message);
-    return [];
-  }
-  return (data ?? []) as TripRow[];
-}
-
-export async function setTripStatus(
-  id: string,
-  status: TripStatus,
-): Promise<boolean> {
-  const client = db();
-  if (!client) return false;
-
-  const { error } = await client
-    .from("trip_requests")
-    .update({
-      status,
-      handled_at: status === "new" ? null : new Date().toISOString(),
-    })
-    .eq("id", id);
-
-  if (error) {
-    console.error("[trips] status update failed:", error.message);
-    return false;
-  }
-  return true;
-}
-
-export async function setTripNotes(
-  id: string,
-  notes: string,
-): Promise<boolean> {
-  const client = db();
-  if (!client) return false;
-
-  const { error } = await client
-    .from("trip_requests")
-    .update({ staff_notes: notes.slice(0, 4000) || null })
-    .eq("id", id);
-
-  if (error) {
-    console.error("[trips] notes update failed:", error.message);
-    return false;
-  }
-  return true;
-}
+/*
+ * `listTrips`, `setTripStatus` and `setTripNotes` were here and are gone.
+ * They read and wrote Supabase for the old admin screen, which now reads the
+ * API — and that is also where the office's status and notes changes go, so
+ * they are audited. Two ways to change one row, only one of them recorded,
+ * is not a choice worth keeping.
+ */

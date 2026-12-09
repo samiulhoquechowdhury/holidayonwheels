@@ -444,7 +444,7 @@ export const gatewayCreate = createInsertSchema(t.gatewayPoints)
 export const gatewayUpdate = gatewayCreate.partial().omit({ key: true });
 
 export const routeCreate = createInsertSchema(t.routes, {
-  maxDays: z.number().int().positive(),
+  minDays: z.number().int().positive(),
 })
   .omit({ createdAt: true, updatedAt: true })
   .strict();

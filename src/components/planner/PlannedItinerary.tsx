@@ -75,10 +75,16 @@ export function PlannedItinerary({
   colour,
   ink,
   heads,
+  stayAmenities,
   className,
 }: {
   days: PlannedDay[];
   dayOptions: DayOptions[];
+  /** Room-class copy from the plan — see `TripPlan.stayAmenities`. */
+  stayAmenities: Record<
+    string,
+    { label: string; items: string[]; note: string }
+  >;
   selections: Selections;
   onChange: (day: number, next: DaySelection) => void;
   /** The state's colour, so a chosen option is the same colour as the state. */
@@ -388,6 +394,7 @@ export function PlannedItinerary({
                                   : `+${formatINR(option.supplement)} / night`
                               }
                               details={option}
+                              amenities={stayAmenities[option.kind]}
                               colour={colour}
                               ink={ink}
                             />
@@ -662,6 +669,7 @@ function PickCard({
   badge,
   price,
   details,
+  amenities,
   colour,
   ink,
 }: {
@@ -684,6 +692,8 @@ function PickCard({
    * on the card.
    */
   details?: StayOption;
+  /** The room-class copy for `details`, where there is a room. */
+  amenities?: { label: string; items: string[]; note: string };
   colour: string;
   ink: string;
 }) {
@@ -765,7 +775,18 @@ function PickCard({
        * toggles the input it belongs to, so "view details" would have
        * silently changed the night's room on the way out.
        */}
-      {details ? <StayDetailsDialog stay={details} /> : null}
+      {details ? (
+        <StayDetailsDialog
+          stay={details}
+          amenities={
+            amenities ?? {
+              label: "What this room comes with",
+              items: [],
+              note: "",
+            }
+          }
+        />
+      ) : null}
     </div>
   );
 }

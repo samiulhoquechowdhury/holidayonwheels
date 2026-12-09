@@ -525,8 +525,11 @@ async function main() {
   for (const [state, r] of Object.entries(routes)) {
     const values = {
       state: state as never,
+      arrive: r.arrive as string,
+      depart: r.depart as string,
       legs: arr<Json>(r.legs as Json[]),
-      maxDays: (r.maxDays as number) ?? 0,
+      minDays: (r.minDays as number) ?? 1,
+      note: (r.note as string) ?? "",
       status: "published" as const,
     };
     await db
@@ -547,8 +550,9 @@ async function main() {
     if (!g) continue;
     const values = {
       state: state as never,
-      intro: (g.intro as string) ?? null,
-      places: arr<Json>(g.places as Json[]),
+      city: g.city as string,
+      cafes: arr<Json>(g.cafes as Json[]),
+      dinners: arr<Json>(g.dinners as Json[]),
       status: "published" as const,
     };
     await db
@@ -582,6 +586,8 @@ async function main() {
       key,
       label: (a.label as string) ?? key,
       icon: (a.icon as string) ?? null,
+      items: ((a.items as string[]) ?? []) as string[],
+      note: (a.note as string) ?? "",
       group: (a.group as string) ?? "general",
     };
     await db

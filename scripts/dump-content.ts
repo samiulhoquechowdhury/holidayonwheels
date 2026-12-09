@@ -33,12 +33,13 @@ import { getJournalPosts } from "@/content/journal";
 import { getFaqs, getPolicies } from "@/content/site-content";
 import {
   PLACE_OPTIONS,
+  GENERIC,
   GATEWAY_POINTS,
   STAY_AMENITIES,
   FLEET,
 } from "@/content/day-options";
 import { days as dayTemplates } from "@/content/day-library";
-import { getRoute, maxDaysFor } from "@/content/routes";
+import { getRoute } from "@/content/routes";
 import { localGuideFor } from "@/content/local-guide";
 import { STANDARD_INCLUDES, STANDARD_EXCLUDES } from "@/content/inclusions";
 
@@ -91,7 +92,12 @@ const payload = {
    */
 
   /* --- The planner ---------------------------------------------------- */
-  placeOptions: PLACE_OPTIONS,
+  /*
+   * The named places, plus the generic fallback under the reserved key "*".
+   * `optionsForPlace` looks a place up and falls back to that row, so the
+   * fallback has to be in the table for an unlisted place to show anything.
+   */
+  placeOptions: { ...PLACE_OPTIONS, "*": GENERIC },
   gatewayPoints: GATEWAY_POINTS,
   dayTemplates,
   stayAmenities: STAY_AMENITIES,
@@ -104,9 +110,13 @@ const payload = {
    * nothing is written, which is preserved — the panel renders nothing for
    * those states and an empty object would be a different claim.
    */
-  routes: Object.fromEntries(
-    STATES.map((s) => [s, { legs: getRoute(s).legs, maxDays: maxDaysFor(s) }]),
-  ),
+  /*
+   * The whole route, not just its legs. `arrive`, `depart` and `minDays` were
+   * dropped here, which left the stored routes unbuildable -- an itinerary is
+   * arrival, then legs, then departure. `maxDays` is not emitted: it is
+   * legs + 2 and is computed where it is read.
+   */
+  routes: Object.fromEntries(STATES.map((s) => [s, getRoute(s)])),
   localGuides: Object.fromEntries(STATES.map((s) => [s, localGuideFor(s)])),
 
   quoteTerms: {

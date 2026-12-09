@@ -15,7 +15,7 @@ import { getStateWeather, type StateWeather } from "@/lib/weather";
 import { TripPlanner } from "@/components/planner/TripPlanner";
 import type { PlannerState } from "@/components/planner/types";
 import { getTourSummaries, getTours } from "@/lib/content-db";
-import { getRoute, maxDaysFor } from "@/content/routes";
+import { getRoute, maxDaysFor } from "@/lib/planner-db";
 import { stateColours } from "@/config/palette";
 import { stateShots } from "@/config/showcase";
 import { cn } from "@/lib/cn";
@@ -87,29 +87,36 @@ export default async function DestinationsPage({
    * of body copy, and eight of them would be serialised into the payload of a
    * page that renders one line of each.
    */
-  const plannerStates: PlannerState[] = destinations.map((destination) => {
-    const colour = stateColours[destination.slug];
-    const route = getRoute(destination.slug);
-    return {
-      slug: destination.slug,
-      name: destination.name,
-      tagline: destination.tagline,
-      gateway: destination.gateway,
-      bestMonths: destination.bestMonths,
-      knownFor: destination.knownFor,
-      requiresILP: destination.requiresILP,
-      region: destination.region,
-      tripCount: summaries.filter((tour) =>
-        tour.states.includes(destination.slug),
-      ).length,
-      minDays: route.minDays,
-      maxDays: maxDaysFor(destination.slug),
-      routeNote: route.note,
-      image: stateShots[destination.slug] ?? "",
-      colour: colour.surface,
-      ink: colour.ink,
-    };
-  });
+  const plannerStates: PlannerState[] = await Promise.all(
+    destinations.map(async (destination) => {
+      const colour = stateColours[destination.slug];
+      const route = await getRoute(destination.slug);
+      return {
+        slug: destination.slug,
+        name: destination.name,
+        tagline: destination.tagline,
+        gateway: destination.gateway,
+        bestMonths: destination.bestMonths,
+        knownFor: destination.knownFor,
+        requiresILP: destination.requiresILP,
+        region: destination.region,
+        tripCount: summaries.filter((tour) =>
+          tour.states.includes(destination.slug),
+        ).length,
+        /*
+         * A state with no published route still gets a card — it has a tagline,
+         * a gateway and trips — so these read as zero and empty rather than
+         * throwing. The planner's own length check is what refuses a trip.
+         */
+        minDays: route?.minDays ?? 0,
+        maxDays: await maxDaysFor(destination.slug),
+        routeNote: route?.note ?? "",
+        image: stateShots[destination.slug] ?? "",
+        colour: colour.surface,
+        ink: colour.ink,
+      };
+    }),
+  );
 
   return (
     <>

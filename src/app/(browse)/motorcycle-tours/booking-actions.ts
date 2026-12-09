@@ -61,5 +61,7 @@ export async function submitExpeditionBooking(input: {
     email: input.email,
     phone: input.phone,
     message: lines.join("\n"),
+    /* Was defaulting to "contact", which hid these among general questions. */
+    source: "expedition",
   });
 }

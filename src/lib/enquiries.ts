@@ -30,6 +30,30 @@ export const enquirySchema = z.object({
       "A couple of sentences at least — the more specific you are, the more useful our reply.",
     )
     .max(4000),
+
+  /**
+   * Which form this came from: `contact`, `booking-tour`, `booking-stay`,
+   * `booking-event`, `expedition`.
+   *
+   * It was hardcoded to "contact" at the insert, so every enquiry looked the
+   * same in the office's inbox — including expedition bookings, where
+   * somebody is waiting to pay. `enquiries.source` exists precisely so the
+   * office can filter to those, and nothing was setting it.
+   *
+   * Constrained rather than free text: it ends up in a filter, and a typo
+   * would create a category nobody can find again.
+   */
+  source: z
+    .enum([
+      "contact",
+      "booking-tour",
+      "booking-moto",
+      "booking-stay",
+      "booking-event",
+      "expedition",
+    ])
+    .optional()
+    .default("contact"),
 });
 
 export type EnquiryInput = z.infer<typeof enquirySchema>;
@@ -113,7 +137,7 @@ export async function saveEnquiry(raw: unknown): Promise<SaveResult> {
       month: value.month || null,
       partySize: Number.isFinite(party) && party > 0 ? party : null,
       message: value.message,
-      source: "contact",
+      source: value.source,
     }),
   });
 

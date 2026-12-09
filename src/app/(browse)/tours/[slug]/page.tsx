@@ -89,8 +89,8 @@ export default async function TourDetailPage({
             priceBands={tour.priceBands}
             singleSupplement={tour.singleSupplement}
             maxPax={tour.groupSizeMax}
-            checkoutSlug={tour.slug}
-            checkoutKind="tour"
+            productSlug={tour.slug}
+            productKind="tour"
             requiresILP={tour.requiresILP}
           />
         }

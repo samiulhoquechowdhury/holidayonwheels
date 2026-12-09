@@ -82,8 +82,8 @@ export default async function MotorcycleTourDetailPage({
             priceBands={[{ fromPax: 1, perPerson: tour.fromPrice }]}
             singleSupplement={0}
             maxPax={tour.groupSizeMax}
-            checkoutSlug={tour.slug}
-            checkoutKind="moto"
+            productSlug={tour.slug}
+            productKind="moto"
             requiresILP={tour.requiresILP}
           />
         }

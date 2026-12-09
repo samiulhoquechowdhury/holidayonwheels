@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { formatINR } from "@/lib/currency";
 import { Price } from "@/components/currency/Price";
@@ -11,6 +10,7 @@ import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { StickyBookingBar } from "./StickyBookingBar";
 import { buildQuote, type BookingLine } from "@/lib/quote";
+import { BookingRequestDialog } from "./BookingRequestDialog";
 import type { Departure, PriceBand } from "@/content/types";
 
 /**
@@ -30,9 +30,8 @@ export function BookingWidget({
   priceBands,
   singleSupplement = 0,
   maxPax,
-  /** Where the CTA goes. Slug is appended as a query param. */
-  checkoutSlug,
-  checkoutKind,
+  productSlug,
+  productKind,
   requiresILP = false,
   className,
 }: {
@@ -41,12 +40,13 @@ export function BookingWidget({
   priceBands: PriceBand[];
   singleSupplement?: number;
   maxPax: number;
-  checkoutSlug: string;
-  checkoutKind: "tour" | "moto";
+  /** The product this widget books. */
+  productSlug: string;
+  productKind: "tour" | "moto";
   requiresILP?: boolean;
   className?: string;
 }) {
-  const router = useRouter();
+  const [requesting, setRequesting] = useState(false);
   const firstAvailable = departures.find((d) => d.status !== "sold-out");
   const [date, setDate] = useState(firstAvailable?.date ?? "");
   const [pax, setPax] = useState(2);
@@ -66,15 +66,16 @@ export function BookingWidget({
 
   const canBook = Boolean(departure) && pax > 0;
 
-  function goToCheckout() {
+  /*
+   * Opens the request dialog. This pushed to `/checkout`, which is not a
+   * route in this application and returned 404 in production — the Book
+   * button on every tour page led to an error. There is no payment provider
+   * to build a real checkout against, so the request goes to the office,
+   * which is what confirms a departure anyway.
+   */
+  function requestToBook() {
     if (!departure) return;
-    const params = new URLSearchParams({
-      kind: checkoutKind,
-      slug: checkoutSlug,
-      date: departure.date,
-      pax: String(pax),
-    });
-    router.push(`/checkout?${params.toString()}`);
+    setRequesting(true);
   }
 
   return (
@@ -132,9 +133,9 @@ export function BookingWidget({
           block
           className="mt-6"
           disabled={!canBook}
-          onClick={goToCheckout}
+          onClick={requestToBook}
         >
-          {canBook ? "Continue to booking" : "Choose a date to continue"}
+          {canBook ? "Request to book" : "Choose a date to continue"}
         </Button>
 
         <p className="mt-4 text-14 text-ink-soft">
@@ -154,11 +155,37 @@ export function BookingWidget({
         }
         amount={quote.total}
         amountLabel={`${pax} ${pax === 1 ? "traveller" : "travellers"}, total`}
-        ctaLabel="Book"
-        onCta={goToCheckout}
+        ctaLabel="Request"
+        onCta={requestToBook}
         disabled={!canBook}
         watchId="booking-heading"
       />
+
+      {departure ? (
+        <BookingRequestDialog
+          open={requesting}
+          onClose={() => setRequesting(false)}
+          summary={[
+            {
+              label: "Dates",
+              value: formatRange(departure.date, departure.endDate),
+            },
+            {
+              label: "Travellers",
+              value: `${pax} ${pax === 1 ? "traveller" : "travellers"}`,
+            },
+          ]}
+          request={{
+            kind: productKind,
+            title,
+            slug: productSlug,
+            date: departure.date,
+            endDate: departure.endDate,
+            pax,
+            total: quote.total,
+          }}
+        />
+      ) : null}
     </>
   );
 }

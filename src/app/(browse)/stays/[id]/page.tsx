@@ -22,7 +22,7 @@ const KIND_LABEL: Record<string, string> = {
   camp: "Tented camp",
 };
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getAllStays()
     .filter((entry) => !entry.stay.homestaySlug)
     .map((entry) => ({ id: entry.stay.id }));

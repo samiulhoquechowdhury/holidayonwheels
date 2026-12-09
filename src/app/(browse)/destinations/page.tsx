@@ -13,7 +13,7 @@ import { getStateWeather, type StateWeather } from "@/lib/weather";
 import { getDestinations } from "@/content/destinations";
 import { TripPlanner } from "@/components/planner/TripPlanner";
 import type { PlannerState } from "@/components/planner/types";
-import { getTours, getTourSummaries } from "@/content/tours";
+import { getTourSummaries, getTours } from "@/lib/content-db";
 import { getRoute, maxDaysFor } from "@/content/routes";
 import { stateColours } from "@/config/palette";
 import { stateShots } from "@/config/showcase";
@@ -70,8 +70,8 @@ export default async function DestinationsPage({
    * strip rather than the page failing because a forecast API did.
    */
   const weather = await getStateWeather();
-  const tours = getTours();
-  const summaries = getTourSummaries();
+  const tours = await getTours();
+  const summaries = await getTourSummaries();
 
   const tripCounts = Object.fromEntries(
     destinations.map((destination) => [

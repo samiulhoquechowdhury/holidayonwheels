@@ -18,7 +18,7 @@ import { formatINR } from "@/lib/currency";
 import { Price } from "@/components/currency/Price";
 import type { Activity } from "@/content/types";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getActivities().map((activity) => ({ slug: activity.slug }));
 }
 

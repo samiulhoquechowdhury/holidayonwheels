@@ -9,7 +9,7 @@ import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { getJournalPostBySlug, getJournalPosts } from "@/content/journal";
 import { formatLong } from "@/lib/date";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getJournalPosts().map((post) => ({ slug: post.slug }));
 }
 

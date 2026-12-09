@@ -259,6 +259,8 @@ async function main() {
       image: (h.image as string) ?? null,
       gallery: arr<string>(h.gallery as string[]),
       suitability: arr<string>(h.suitability as string[]) as never,
+      /* Whether the office can put somebody in it today. See the column. */
+      bookable: Boolean(h.bookable),
       featured: Boolean(h.featured),
       status: "published" as const,
     };

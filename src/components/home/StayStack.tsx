@@ -7,7 +7,7 @@ import {
   ArrowButton,
   LuxeButtonLink,
 } from "@/components/primitives/LuxeButton";
-import { getGuwahatiHomestays } from "@/content/homestays";
+import { getGuwahatiHomestays } from "@/lib/content-db";
 import { getDestinationName } from "@/content/destinations";
 import { stayShots } from "@/config/showcase";
 import { Price } from "@/components/currency/Price";
@@ -29,18 +29,18 @@ import { Price } from "@/components/currency/Price";
  * names the host and the village, because an unattributed testimonial is
  * worth strictly nothing.
  */
-export function StayStack() {
+export async function StayStack() {
   /*
    * The houses somebody can actually book, which today means Guwahati.
    *
-   * This read `getFeaturedHomestays(3)`, and `featured` is scattered across
+   * This read `await getFeaturedHomestays(3)`, and `featured` is scattered across
    * the original twelve-house content set — so the home page was showing one
    * real Guwahati house beside two placeholder entries in Majuli and
    * Mawphlang that the homestays page itself lists as "coming soon". The
    * front page was advertising houses the rest of the site says are not
    * open yet.
    */
-  const stays = getGuwahatiHomestays();
+  const stays = await getGuwahatiHomestays();
 
   return (
     <section className="relative bg-paper py-[var(--section-pad)]">

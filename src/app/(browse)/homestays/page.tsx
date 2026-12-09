@@ -6,7 +6,7 @@ import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { LuxeButtonLink } from "@/components/primitives/LuxeButton";
 import { HomestayBrowser } from "@/components/homestays/HomestayBrowser";
 import { CafeStrip } from "@/components/homestays/CafeStrip";
-import { getGuwahatiHomestays } from "@/content/homestays";
+import { getGuwahatiHomestays } from "@/lib/content-db";
 import { getCafes } from "@/content/cafes";
 import { getDestinationName, getDestinations } from "@/content/destinations";
 import { stateColours } from "@/config/palette";
@@ -46,8 +46,8 @@ export const metadata: Metadata = {
  * @see src/content/homestays.ts — the four Guwahati entries are PLACEHOLDER
  * data and must not launch. The block above them says what to replace.
  */
-export default function HomestaysPage() {
-  const houses = getGuwahatiHomestays();
+export default async function HomestaysPage() {
+  const houses = await getGuwahatiHomestays();
   const cafes = getCafes();
 
   /*

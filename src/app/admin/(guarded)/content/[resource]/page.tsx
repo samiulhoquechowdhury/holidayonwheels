@@ -276,6 +276,6 @@ function renderValue(value: unknown, field: ResourceField): React.ReactNode {
  * the same guarantee `findResource` enforces at runtime, stated once more
  * where Next can see it.
  */
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return RESOURCES.map((r) => ({ resource: r.slug }));
 }

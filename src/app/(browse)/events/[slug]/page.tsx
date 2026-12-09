@@ -8,10 +8,10 @@ import { TicketPicker } from "@/components/booking/TicketPicker";
 import { EventCard, StayCard } from "@/components/cards/ResultCard";
 import { getEventBySlug, getEvents, getEventsByState } from "@/content/events";
 import { getDestinationName } from "@/content/destinations";
-import { getHomestaysByState } from "@/content/homestays";
+import { getHomestaysByState } from "@/lib/content-db";
 import { formatRange } from "@/lib/date";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getEvents().map((event) => ({ slug: event.slug }));
 }
 
@@ -35,7 +35,7 @@ export default async function EventDetailPage({
   const event = getEventBySlug(slug);
   if (!event) notFound();
 
-  const stays = getHomestaysByState(event.state).slice(0, 3);
+  const stays = (await getHomestaysByState(event.state)).slice(0, 3);
   const others = getEventsByState(event.state).filter((e) => e.slug !== slug);
 
   return (

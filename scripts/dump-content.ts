@@ -25,7 +25,7 @@ import { dirname, resolve } from "node:path";
 import { getDestinations } from "@/content/destinations";
 import { getTours } from "@/content/tours";
 import { getMotorcycleTours } from "@/content/motorcycle-tours";
-import { getHomestays } from "@/content/homestays";
+import { getHomestays, GUWAHATI_SLUGS } from "@/content/homestays";
 import { getEvents } from "@/content/events";
 import { getActivities } from "@/content/activities";
 import { getCafes } from "@/content/cafes";
@@ -63,7 +63,15 @@ const payload = {
   destinations: getDestinations(),
   tours: getTours(),
   motorcycleTours: getMotorcycleTours(),
-  homestays: getHomestays(),
+  /*
+   * `bookable` is carried into the dump rather than inferred later: the
+   * membership test lives here, in the module that owns the list, and the
+   * importer should not have to know what a "Guwahati house" is.
+   */
+  homestays: getHomestays().map((h) => ({
+    ...h,
+    bookable: GUWAHATI_SLUGS.has(h.slug),
+  })),
   events: getEvents(),
   activities: getActivities(),
   cafes: getCafes(),

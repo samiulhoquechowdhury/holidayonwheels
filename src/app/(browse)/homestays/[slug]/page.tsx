@@ -22,12 +22,12 @@ import {
   getHomestayBySlug,
   getHomestays,
   getHomestaysByState,
-} from "@/content/homestays";
+} from "@/lib/content-db";
 import { getDestinationName } from "@/content/destinations";
 import type { MealPlan } from "@/content/types";
 
-export function generateStaticParams() {
-  return getHomestays().map((stay) => ({ slug: stay.slug }));
+export async function generateStaticParams() {
+  return (await getHomestays()).map((stay) => ({ slug: stay.slug }));
 }
 
 export async function generateMetadata({
@@ -36,7 +36,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const stay = getHomestayBySlug(slug);
+  const stay = await getHomestayBySlug(slug);
   if (!stay) return {};
   return { title: stay.name, description: stay.intro.slice(0, 155) };
 }
@@ -64,14 +64,16 @@ export default async function HomestayPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const stay = getHomestayBySlug(slug);
+  const stay = await getHomestayBySlug(slug);
   if (!stay) notFound();
 
   // Computed on the server so the default check-in date is identical in the
   // HTML and on hydration.
   const today = toISO(new Date());
 
-  const nearby = getHomestaysByState(stay.state).filter((s) => s.slug !== slug);
+  const nearby = (await getHomestaysByState(stay.state)).filter(
+    (s) => s.slug !== slug,
+  );
   const stateName = getDestinationName(stay.state);
   /* Hero first, then the rest of the set. `filter` because `image` is
      optional on the type and a hole in the middle of a strip is worse than

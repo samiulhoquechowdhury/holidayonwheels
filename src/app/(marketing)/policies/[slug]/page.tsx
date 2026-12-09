@@ -7,7 +7,7 @@ import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { getPolicies, getPolicyBySlug } from "@/content/site-content";
 import { formatLong } from "@/lib/date";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getPolicies().map((policy) => ({ slug: policy.slug }));
 }
 

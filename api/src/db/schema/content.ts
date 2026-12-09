@@ -402,12 +402,28 @@ export const homestays = pgTable(
       .notNull()
       .default(sql`'{}'::suitability[]`),
 
+    /**
+     * Whether we can actually put somebody in this house today.
+     *
+     * Four of the sixteen are real businesses the office can book right now;
+     * the rest are written up but not yet open, and the site shows them under
+     * "coming soon". That distinction lived in a hard-coded array of slugs in
+     * `src/content/homestays.ts` — so bringing a house online meant a code
+     * change and a deploy, which is precisely the kind of thing the admin
+     * exists to avoid.
+     *
+     * Defaults to false: a house somebody has just written up is not
+     * bookable until a person says it is.
+     */
+    bookable: boolean("bookable").notNull().default(false),
+
     featured: boolean("featured").notNull().default(false),
     status: publishState("status").notNull().default("draft"),
     sortOrder: integer("sort_order").notNull().default(0),
     ...stamps(),
   },
   (t) => [
+    index("homestays_bookable_idx").on(t.bookable),
     index("homestays_status_idx").on(t.status, t.sortOrder),
     index("homestays_state_idx").on(t.state),
     index("homestays_from_price_idx").on(t.fromPrice),

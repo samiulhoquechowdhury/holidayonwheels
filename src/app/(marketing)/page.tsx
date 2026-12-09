@@ -14,7 +14,7 @@ import { PermitPanel } from "@/components/home/PermitPanel";
 import { JournalGrid } from "@/components/home/JournalGrid";
 import { CreatorBand } from "@/components/home/CreatorBand";
 import { ClosingCard } from "@/components/home/ClosingCard";
-import { getLowestTourPrice } from "@/content/tours";
+import { getLowestTourPrice } from "@/lib/content-db";
 
 export const metadata: Metadata = {
   title: "Northeast India, properly travelled",
@@ -77,10 +77,10 @@ export const metadata: Metadata = {
  * adjacent paper sections read as one, which is the point there rather than
  * the bug it would be anywhere else on this page.
  */
-export default function HomePage() {
+export default async function HomePage() {
   return (
     <>
-      <LuxeHero fromPrice={getLowestTourPrice()} />
+      <LuxeHero fromPrice={await getLowestTourPrice()} />
       <OfferMarquee />
       <Manifesto />
       <SignatureJourneys />

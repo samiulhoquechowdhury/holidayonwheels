@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { site } from "@/config/site";
-import { getTours } from "@/content/tours";
+import { getHomestays, getTours } from "@/lib/content-db";
 import { getMotorcycleTours } from "@/content/motorcycle-tours";
-import { getHomestays } from "@/content/homestays";
+
 import { getEvents } from "@/content/events";
 import { getDestinations } from "@/content/destinations";
 import { getActivities } from "@/content/activities";
@@ -14,7 +14,7 @@ import { getPolicies } from "@/content/site-content";
  * sitemap without anyone remembering to add it. Checkout, the account screens
  * and /dev are deliberately absent — they are all noindex.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = site.url;
   const now = new Date();
 
@@ -41,7 +41,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly" as const,
       priority: route.priority,
     })),
-    ...getTours().map((tour) => ({
+    ...(await getTours()).map((tour) => ({
       url: `${base}/tours/${tour.slug}`,
       lastModified: now,
       changeFrequency: "weekly" as const,
@@ -65,7 +65,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    ...getHomestays().map((stay) => ({
+    ...(await getHomestays()).map((stay) => ({
       url: `${base}/homestays/${stay.slug}`,
       lastModified: now,
       changeFrequency: "weekly" as const,

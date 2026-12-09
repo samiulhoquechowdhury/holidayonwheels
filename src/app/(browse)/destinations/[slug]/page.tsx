@@ -16,13 +16,14 @@ import {
   EventCard,
 } from "@/components/cards/ResultCard";
 import { getDestinationBySlug, getDestinations } from "@/content/destinations";
-import { getToursByState, toTourSummary } from "@/content/tours";
+import { toTourSummary } from "@/content/tours";
+import { getHomestaysByState, getToursByState } from "@/lib/content-db";
 import { getMotorcycleTours } from "@/content/motorcycle-tours";
-import { getHomestaysByState } from "@/content/homestays";
+
 import { getEventsByState } from "@/content/events";
 import type { StateSlug } from "@/content/types";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getDestinations().map((destination) => ({ slug: destination.slug }));
 }
 
@@ -50,11 +51,11 @@ export default async function DestinationDetailPage({
   if (!destination) notFound();
 
   const state = destination.slug as StateSlug;
-  const tours = getToursByState(state).slice(0, 6);
+  const tours = (await getToursByState(state)).slice(0, 6);
   const motos = getMotorcycleTours()
     .filter((t) => t.states.includes(state))
     .slice(0, 3);
-  const stays = getHomestaysByState(state);
+  const stays = await getHomestaysByState(state);
   const events = getEventsByState(state);
 
   return (

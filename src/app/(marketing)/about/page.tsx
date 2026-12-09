@@ -7,7 +7,7 @@ import { Media } from "@/components/primitives/Media";
 import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { ButtonLink } from "@/components/primitives/Button";
 import { getDestinations } from "@/content/destinations";
-import { getTours } from "@/content/tours";
+import { getTours } from "@/lib/content-db";
 import { site } from "@/config/site";
 
 export const metadata: Metadata = {
@@ -35,9 +35,9 @@ const PRINCIPLES = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
   const destinations = getDestinations();
-  const tours = getTours();
+  const tours = await getTours();
 
   return (
     <>

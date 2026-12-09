@@ -20,7 +20,7 @@ import {
 } from "@/content/motorcycle-tours";
 import { getDestinationName } from "@/content/destinations";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
   return getMotorcycleTours().map((tour) => ({ slug: tour.slug }));
 }
 

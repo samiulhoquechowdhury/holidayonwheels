@@ -1,8 +1,9 @@
 import "server-only";
 
 import { z } from "zod";
+import { getDestinationBySlug } from "@/lib/content-db";
 import { apiFetch } from "@/lib/api";
-import { getDestinationBySlug } from "@/content/destinations";
+
 import type { StateSlug } from "@/content/types";
 
 /**
@@ -108,7 +109,7 @@ export async function saveEnquiry(raw: unknown): Promise<SaveResult> {
    * enquiry because a select was tampered with would lose a real customer to
    * stop a field that nothing depends on.
    */
-  const state = getDestinationBySlug(value.state as StateSlug)
+  const state = (await getDestinationBySlug(value.state as StateSlug))
     ? value.state
     : null;
 

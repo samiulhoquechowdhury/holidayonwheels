@@ -6,7 +6,8 @@ import { Reveal } from "@/components/layout/Reveal";
 import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { ButtonLink } from "@/components/primitives/Button";
 import { Chip } from "@/components/primitives/Chip";
-import { getDestinations } from "@/content/destinations";
+
+import { getDestinations } from "@/lib/content-db";
 import { getFaqs } from "@/content/site-content";
 
 export const metadata: Metadata = {
@@ -34,8 +35,8 @@ const STEPS = [
   },
 ];
 
-export default function ILPPage() {
-  const destinations = getDestinations();
+export default async function ILPPage() {
+  const destinations = await getDestinations();
   const permitFaqs = getFaqs().filter((f) => f.topic === "permits");
 
   return (

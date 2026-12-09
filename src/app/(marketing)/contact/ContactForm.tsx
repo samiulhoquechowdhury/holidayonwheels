@@ -10,6 +10,11 @@ import {
 } from "@/components/primitives/Field";
 import { Button } from "@/components/primitives/Button";
 import { Chip } from "@/components/primitives/Chip";
+/*
+ * This is a client component, so the eight states come from the content
+ * file rather than Postgres -- see the note in
+ * src/content/destinations.ts.
+ */
 import { getDestinations } from "@/content/destinations";
 import { submitEnquiry } from "./actions";
 import { site } from "@/config/site";

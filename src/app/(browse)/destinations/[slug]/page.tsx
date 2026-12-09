@@ -15,16 +15,22 @@ import {
   StayCard,
   EventCard,
 } from "@/components/cards/ResultCard";
-import { getDestinationBySlug, getDestinations } from "@/content/destinations";
+
+import {
+  getDestinationBySlug,
+  getDestinations,
+  getEventsByState,
+  getMotorcycleTours,
+} from "@/lib/content-db";
 import { toTourSummary } from "@/content/tours";
 import { getHomestaysByState, getToursByState } from "@/lib/content-db";
-import { getMotorcycleTours } from "@/content/motorcycle-tours";
 
-import { getEventsByState } from "@/content/events";
 import type { StateSlug } from "@/content/types";
 
 export async function generateStaticParams() {
-  return getDestinations().map((destination) => ({ slug: destination.slug }));
+  return (await getDestinations()).map((destination) => ({
+    slug: destination.slug,
+  }));
 }
 
 export async function generateMetadata({
@@ -33,7 +39,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const destination = getDestinationBySlug(slug);
+  const destination = await getDestinationBySlug(slug);
   if (!destination) return {};
   return {
     title: destination.name,
@@ -47,16 +53,16 @@ export default async function DestinationDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const destination = getDestinationBySlug(slug);
+  const destination = await getDestinationBySlug(slug);
   if (!destination) notFound();
 
   const state = destination.slug as StateSlug;
   const tours = (await getToursByState(state)).slice(0, 6);
-  const motos = getMotorcycleTours()
+  const motos = (await getMotorcycleTours())
     .filter((t) => t.states.includes(state))
     .slice(0, 3);
   const stays = await getHomestaysByState(state);
-  const events = getEventsByState(state);
+  const events = await getEventsByState(state);
 
   return (
     <>

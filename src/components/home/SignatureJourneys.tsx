@@ -2,13 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Rise } from "@/components/motion/Rise";
 import { ArrowButton } from "@/components/primitives/LuxeButton";
+import { getDestinationBySlug } from "@/lib/content-db";
 import { getTourBySlug } from "@/lib/content-db";
 import { stateColours } from "@/config/palette";
 import type { StateSlug } from "@/content/types";
-import {
-  getDestinationBySlug,
-  getDestinationName,
-} from "@/content/destinations";
+import { getDestinationName } from "@/content/destinations";
 import { stateShots } from "@/config/showcase";
 import { MonthStrip } from "@/components/destinations/MonthStrip";
 import { cn } from "@/lib/cn";
@@ -227,7 +225,7 @@ export async function SignatureJourneys() {
  * where that starts, with the state already answered. The trips themselves
  * are still reachable in full from each state's write-up.
  */
-function JourneyCard({
+async function JourneyCard({
   tour,
   feature = false,
 }: {
@@ -236,7 +234,7 @@ function JourneyCard({
 }) {
   const state = tour.states[0];
   const image = stateShots[state];
-  const destination = state ? getDestinationBySlug(state) : undefined;
+  const destination = state ? await getDestinationBySlug(state) : undefined;
 
   return (
     <Link

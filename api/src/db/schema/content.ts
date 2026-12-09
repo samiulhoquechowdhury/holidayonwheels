@@ -626,7 +626,14 @@ export const cafes = pgTable(
      * time sends somebody across Guwahati to a closed door.
      */
     heroAlt: text("hero_alt").notNull(),
+    /*
+     * A café is photographs first, so it carries a gallery rather than one
+     * hero. `image` stays as the card image and is the first of `images`;
+     * keeping both means a card does not have to reach into an array, and a
+     * café with no gallery yet still shows something.
+     */
     image: text("image"),
+    images: text("images").array().notNull().default([]),
     status: publishState("status").notNull().default("published"),
     sortOrder: integer("sort_order").notNull().default(0),
     ...stamps(),

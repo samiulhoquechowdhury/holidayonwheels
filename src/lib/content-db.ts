@@ -8,9 +8,21 @@ import type {
   Departure,
   TourType,
   StateSlug,
+  MotorcycleTour,
+  NEEvent,
+  Activity,
+  Destination,
+  JournalPost,
 } from "@/content/types";
 import type { TourSummary } from "@/content/tours";
 import { toTourSummary } from "@/content/tours";
+import type { Cafe } from "@/content/cafes";
+/*
+ * The bands are a product decision about how the day splits up, not data: the
+ * boundaries are in the code and the admin does not edit them. Only the
+ * activities they sort are rows.
+ */
+import { ACTIVITY_BANDS } from "@/content/activities";
 
 /**
  * Reading the published catalogue out of Postgres.
@@ -364,4 +376,458 @@ export async function getHomestaysNear(
   return (await getHomestays())
     .filter((h) => states.includes(h.state))
     .slice(0, limit);
+}
+
+/* --------------------------------------------------------------------- */
+/* Motorcycle expeditions                                                 */
+/* --------------------------------------------------------------------- */
+
+/**
+ * The expeditions share the `departures` table with the tours — a departure
+ * belongs to one or the other, which is why both foreign keys are nullable
+ * and why this subquery filters on `motorcycle_tour_id` rather than reusing
+ * the tour one.
+ */
+export const getMotorcycleTours = cache(async (): Promise<MotorcycleTour[]> => {
+  const { rows } = await pool.query(
+    `
+      select
+        m.slug, m.title, m.strapline,
+        -- See the note on getTours: custom enum arrays need the cast.
+        m.states::text[] as states,
+        m.region, m.nights, m.days, m.distance_km, m.max_altitude,
+        m.from_price, m.pillion_price, m.intro, m.terrain, m.bikes,
+        m.support_vehicle, m.highlights, m.includes, m.excludes,
+        m.itinerary, m.difficulty, m.group_size_max, m.starts_at, m.ends_at,
+        m.requires_ilp, m.riding_experience, m.hero_alt, m.image, m.featured,
+        coalesce(
+          (
+            select json_agg(
+              json_build_object(
+                'date', to_char(d.date, 'YYYY-MM-DD'),
+                'endDate', to_char(d.end_date, 'YYYY-MM-DD'),
+                'seatsLeft', d.seats_left,
+                'perPerson', d.per_person,
+                'wasPerPerson', d.was_per_person,
+                'status', d.status
+              )
+              order by d.date
+            )
+            from departures d
+            where d.motorcycle_tour_id = m.id
+          ),
+          '[]'::json
+        ) as departures
+      from motorcycle_tours m
+      where m.status = 'published'
+      order by m.sort_order, m.title
+      `,
+  );
+  return rows.map(toMotorcycleTour);
+});
+
+export const getMotorcycleTourBySlug = cache(
+  async (slug: string): Promise<MotorcycleTour | undefined> => {
+    const tours = await getMotorcycleTours();
+    return tours.find((t) => t.slug === slug);
+  },
+);
+
+export async function getFeaturedMotorcycleTours(
+  limit = 3,
+): Promise<MotorcycleTour[]> {
+  const tours = await getMotorcycleTours();
+  return tours.filter((t) => t.featured).slice(0, limit);
+}
+
+export async function getRelatedMotorcycleTours(
+  slug: string,
+  limit = 3,
+): Promise<MotorcycleTour[]> {
+  const tours = await getMotorcycleTours();
+  const tour = tours.find((t) => t.slug === slug);
+  if (!tour) return [];
+  return tours
+    .filter(
+      (t) => t.slug !== slug && t.states.some((s) => tour.states.includes(s)),
+    )
+    .slice(0, limit);
+}
+
+/* --------------------------------------------------------------------- */
+/* Events                                                                 */
+/* --------------------------------------------------------------------- */
+
+export const getEvents = cache(async (): Promise<NEEvent[]> => {
+  const { rows } = await pool.query(
+    `
+    select
+      e.slug, e.name, e.strapline, e.state, e.region, e.venue, e.locality,
+      -- date columns come back as JS Date objects in the server's zone, which
+      -- can land a day either side of the stored date. Every comparison in
+      -- this app is string-on-string over ISO dates, so format in SQL.
+      to_char(e.start_date, 'YYYY-MM-DD') as start_date,
+      to_char(e.end_date, 'YYYY-MM-DD') as end_date,
+      e.category, e.from_price, e.intro, e.body, e.lineup,
+      e.hero_alt, e.image, e.featured,
+      coalesce(
+        (
+          select json_agg(
+            json_build_object(
+              'name', t.name,
+              'price', t.price,
+              'description', t.description,
+              'remaining', t.remaining,
+              'perks', t.perks
+            )
+            order by t.sort_order
+          )
+          from event_ticket_tiers t
+          where t.event_id = e.id
+        ),
+        '[]'::json
+      ) as tickets
+    from events e
+    where e.status = 'published'
+    order by e.start_date
+    `,
+  );
+  return rows.map(toEvent);
+});
+
+export const getEventBySlug = cache(
+  async (slug: string): Promise<NEEvent | undefined> => {
+    const events = await getEvents();
+    return events.find((e) => e.slug === slug);
+  },
+);
+
+export async function getFeaturedEvents(limit = 3): Promise<NEEvent[]> {
+  const events = await getEvents();
+  return events.filter((e) => e.featured).slice(0, limit);
+}
+
+export async function getEventsByState(state: StateSlug): Promise<NEEvent[]> {
+  const events = await getEvents();
+  return events.filter((e) => e.state === state);
+}
+
+/** Events falling inside a date window — used by the tour add-on step. */
+export async function getEventsBetween(
+  fromISO: string,
+  toISO: string,
+): Promise<NEEvent[]> {
+  const events = await getEvents();
+  return events.filter((e) => e.startDate <= toISO && e.endDate >= fromISO);
+}
+
+/* --------------------------------------------------------------------- */
+/* Day activities                                                         */
+/* --------------------------------------------------------------------- */
+
+export const getActivities = cache(async (): Promise<Activity[]> => {
+  const { rows } = await pool.query(
+    `
+    select
+      a.slug, a.name, a.strapline, a.category, a.locality,
+      a.duration_label, a.duration_hours, a.distance_km, a.best_time,
+      a.from_price, a.group_size_max, a.meeting_point, a.intro, a.body,
+      a.highlights, a.includes, a.excludes, a.hero_alt, a.image, a.featured
+    from activities a
+    where a.status = 'published'
+    order by a.sort_order, a.name
+    `,
+  );
+  return rows.map(toActivity);
+});
+
+export const getActivityBySlug = cache(
+  async (slug: string): Promise<Activity | undefined> => {
+    const activities = await getActivities();
+    return activities.find((a) => a.slug === slug);
+  },
+);
+
+export async function getFeaturedActivities(limit = 3): Promise<Activity[]> {
+  const activities = await getActivities();
+  return activities.filter((a) => a.featured).slice(0, limit);
+}
+
+export async function getActivitiesByCategory(
+  category: Activity["category"],
+): Promise<Activity[]> {
+  const activities = await getActivities();
+  return activities.filter((a) => a.category === category);
+}
+
+/** Related activities for a detail page: same category first, then the rest. */
+export async function getRelatedActivities(
+  slug: string,
+  limit = 3,
+): Promise<Activity[]> {
+  const all = await getActivities();
+  const activity = all.find((a) => a.slug === slug);
+  if (!activity) return [];
+  const others = all.filter((a) => a.slug !== slug);
+  return [
+    ...others.filter((a) => a.category === activity.category),
+    ...others.filter((a) => a.category !== activity.category),
+  ].slice(0, limit);
+}
+
+export async function getActivitiesByBand(bandId: string): Promise<Activity[]> {
+  const index = ACTIVITY_BANDS.findIndex((b) => b.id === bandId);
+  if (index < 0) return [];
+  const floor = index === 0 ? 0 : ACTIVITY_BANDS[index - 1].max;
+  const { max } = ACTIVITY_BANDS[index];
+  const activities = await getActivities();
+  return activities
+    .filter((a) => a.durationHours > floor && a.durationHours <= max)
+    .sort(
+      (a, b) => a.durationHours - b.durationHours || a.fromPrice - b.fromPrice,
+    );
+}
+
+/** The orienting numbers above the list: cheapest, shortest, furthest out. */
+export async function getActivityRange() {
+  const activities = await getActivities();
+  return {
+    count: activities.length,
+    fromPrice: Math.min(...activities.map((a) => a.fromPrice)),
+    shortestHours: Math.min(...activities.map((a) => a.durationHours)),
+    furthestKm: Math.max(...activities.map((a) => a.distanceKm)),
+    inCity: activities.filter((a) => a.distanceKm === 0).length,
+  };
+}
+
+/* --------------------------------------------------------------------- */
+/* Cafés                                                                  */
+/* --------------------------------------------------------------------- */
+
+export const getCafes = cache(async (): Promise<Cafe[]> => {
+  const { rows } = await pool.query(
+    `
+    select c.slug, c.name, c.locality, c.blurb, c.images, c.hero_alt
+    from cafes c
+    where c.status = 'published'
+    order by c.sort_order, c.name
+    `,
+  );
+  return rows.map((row): Cafe => ({
+    slug: row.slug as string,
+    name: row.name as string,
+    locality: row.locality as string,
+    /* The column is `blurb`; the domain type calls it `note`. */
+    note: row.blurb as string,
+    images: (row.images ?? []) as string[],
+    alt: row.hero_alt as string,
+  }));
+});
+
+export const getCafeBySlug = cache(
+  async (slug: string): Promise<Cafe | undefined> => {
+    const cafes = await getCafes();
+    return cafes.find((c) => c.slug === slug);
+  },
+);
+
+/* --------------------------------------------------------------------- */
+/* Destinations                                                           */
+/* --------------------------------------------------------------------- */
+
+/*
+ * `getDestinationName` is deliberately NOT here.
+ *
+ * It maps a state slug to its display label, is called from twenty-odd
+ * components — several of them deep inside render helpers that build strings
+ * — and the answer is "Assam" for "assam" in every conceivable future of this
+ * business. Making those call sites async to look up a word nobody will edit
+ * buys nothing and risks a lot, so it stays a synchronous export of
+ * `@/content/destinations`. Everything editable about a destination — the
+ * tagline, the intro, the body, the months — comes from the rows below.
+ */
+
+export const getDestinations = cache(async (): Promise<Destination[]> => {
+  const { rows } = await pool.query(
+    `
+    select
+      -- slug is the state_slug enum itself, not an array, but node-postgres
+      -- hands back an unknown scalar OID as a string either way.
+      d.slug::text as slug,
+      d.name, d.tagline, d.intro, d.body, d.region, d.tint,
+      d.requires_ilp, d.requires_pap, d.best_months, d.gateway,
+      d.known_for, d.hero_alt, d.image
+    from destinations d
+    where d.status = 'published'
+    order by d.sort_order, d.name
+    `,
+  );
+  return rows.map((row): Destination => ({
+    slug: row.slug as StateSlug,
+    name: row.name as string,
+    tagline: row.tagline as string,
+    intro: row.intro as string,
+    body: (row.body ?? []) as string[],
+    region: row.region as Destination["region"],
+    tint: row.tint as Destination["tint"],
+    requiresILP: Boolean(row.requires_ilp),
+    requiresPAP: Boolean(row.requires_pap),
+    bestMonths: (row.best_months ?? []) as string[],
+    gateway: row.gateway as string,
+    knownFor: (row.known_for ?? []) as string[],
+    heroAlt: row.hero_alt as string,
+    image: opt<string>(row.image),
+  }));
+});
+
+export const getDestinationBySlug = cache(
+  async (slug: string): Promise<Destination | undefined> => {
+    const destinations = await getDestinations();
+    return destinations.find((d) => d.slug === slug);
+  },
+);
+
+/** States that need an Inner Line Permit for Indian nationals. */
+export async function getILPStates(): Promise<Destination[]> {
+  const destinations = await getDestinations();
+  return destinations.filter((d) => d.requiresILP);
+}
+
+/* --------------------------------------------------------------------- */
+/* Journal                                                                */
+/* --------------------------------------------------------------------- */
+
+export const getJournalPosts = cache(async (): Promise<JournalPost[]> => {
+  const { rows } = await pool.query(
+    `
+    select
+      j.slug, j.title, j.excerpt, j.body,
+      to_char(j.published_at, 'YYYY-MM-DD') as published_at,
+      j.reading_minutes, j.author, j.region, j.tag, j.hero_alt, j.image
+    from journal_posts j
+    where j.status = 'published'
+    order by j.published_at desc
+    `,
+  );
+  return rows.map((row): JournalPost => ({
+    slug: row.slug as string,
+    title: row.title as string,
+    excerpt: row.excerpt as string,
+    body: (row.body ?? []) as string[],
+    publishedAt: row.published_at as string,
+    readingMinutes: num(row.reading_minutes),
+    author: row.author as string,
+    region: row.region as JournalPost["region"],
+    tag: row.tag as string,
+    heroAlt: row.hero_alt as string,
+    image: opt<string>(row.image),
+  }));
+});
+
+export const getJournalPostBySlug = cache(
+  async (slug: string): Promise<JournalPost | undefined> => {
+    const posts = await getJournalPosts();
+    return posts.find((p) => p.slug === slug);
+  },
+);
+
+/* --------------------------------------------------------------------- */
+/* Row mappers for the larger shapes                                      */
+/* --------------------------------------------------------------------- */
+
+function toMotorcycleTour(row: Row): MotorcycleTour {
+  return {
+    slug: row.slug as string,
+    title: row.title as string,
+    strapline: row.strapline as string,
+    states: (row.states ?? []) as MotorcycleTour["states"],
+    region: row.region as MotorcycleTour["region"],
+    nights: num(row.nights),
+    days: num(row.days),
+    distanceKm: num(row.distance_km),
+    maxAltitude: num(row.max_altitude),
+    fromPrice: num(row.from_price),
+    pillionPrice: num(row.pillion_price),
+    intro: row.intro as string,
+    terrain: (row.terrain ?? []) as string[],
+    bikes: (row.bikes ?? []) as MotorcycleTour["bikes"],
+    supportVehicle: (row.support_vehicle ?? []) as string[],
+    highlights: (row.highlights ?? []) as string[],
+    includes: (row.includes ?? []) as string[],
+    excludes: (row.excludes ?? []) as string[],
+    itinerary: (row.itinerary ?? []) as MotorcycleTour["itinerary"],
+    departures: ((row.departures ?? []) as Departure[]).map((d) => ({
+      ...d,
+      wasPerPerson: opt<number>(d.wasPerPerson),
+    })),
+    difficulty: row.difficulty as MotorcycleTour["difficulty"],
+    groupSizeMax: num(row.group_size_max),
+    startsAt: row.starts_at as string,
+    endsAt: row.ends_at as string,
+    requiresILP: Boolean(row.requires_ilp),
+    ridingExperience: row.riding_experience as string,
+    heroAlt: row.hero_alt as string,
+    image: opt<string>(row.image),
+    featured: Boolean(row.featured),
+  };
+}
+
+function toEvent(row: Row): NEEvent {
+  const lineup = (row.lineup ?? []) as string[];
+  return {
+    slug: row.slug as string,
+    name: row.name as string,
+    strapline: row.strapline as string,
+    state: row.state as StateSlug,
+    region: row.region as NEEvent["region"],
+    venue: row.venue as string,
+    locality: row.locality as string,
+    startDate: row.start_date as string,
+    endDate: row.end_date as string,
+    category: row.category as NEEvent["category"],
+    fromPrice: num(row.from_price),
+    intro: row.intro as string,
+    body: (row.body ?? []) as string[],
+    /*
+     * `lineup` is optional on the type and NOT NULL with an empty default in
+     * the column, so "no lineup" arrives as `[]` and has to be turned back
+     * into absent — otherwise a `lineup && lineup.length` check in a template
+     * reads an empty heading as present.
+     */
+    lineup: lineup.length ? lineup : undefined,
+    tickets: ((row.tickets ?? []) as NEEvent["tickets"]).map((t) => ({
+      ...t,
+      /* `remaining: null` means unlimited and is part of the type. */
+      remaining: t.remaining ?? null,
+    })),
+    heroAlt: row.hero_alt as string,
+    image: opt<string>(row.image),
+    featured: Boolean(row.featured),
+  };
+}
+
+function toActivity(row: Row): Activity {
+  return {
+    slug: row.slug as string,
+    name: row.name as string,
+    strapline: row.strapline as string,
+    category: row.category as Activity["category"],
+    locality: row.locality as string,
+    durationLabel: row.duration_label as string,
+    /* `double precision` arrives as a number; `numeric` would not. */
+    durationHours: num(row.duration_hours),
+    distanceKm: num(row.distance_km),
+    bestTime: row.best_time as string,
+    fromPrice: num(row.from_price),
+    groupSizeMax: num(row.group_size_max),
+    meetingPoint: row.meeting_point as string,
+    intro: row.intro as string,
+    body: (row.body ?? []) as string[],
+    highlights: (row.highlights ?? []) as string[],
+    includes: (row.includes ?? []) as string[],
+    excludes: (row.excludes ?? []) as string[],
+    heroAlt: row.hero_alt as string,
+    image: opt<string>(row.image),
+    featured: Boolean(row.featured),
+  };
 }

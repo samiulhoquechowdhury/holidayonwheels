@@ -6,9 +6,10 @@ import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { LuxeButtonLink } from "@/components/primitives/LuxeButton";
 import { HomestayBrowser } from "@/components/homestays/HomestayBrowser";
 import { CafeStrip } from "@/components/homestays/CafeStrip";
+import { getCafes, getDestinations } from "@/lib/content-db";
 import { getGuwahatiHomestays } from "@/lib/content-db";
-import { getCafes } from "@/content/cafes";
-import { getDestinationName, getDestinations } from "@/content/destinations";
+
+import { getDestinationName } from "@/content/destinations";
 import { stateColours } from "@/config/palette";
 
 export const metadata: Metadata = {
@@ -48,7 +49,7 @@ export const metadata: Metadata = {
  */
 export default async function HomestaysPage() {
   const houses = await getGuwahatiHomestays();
-  const cafes = getCafes();
+  const cafes = await getCafes();
 
   /*
    * Every state we do not yet let you book a house in, west to east.
@@ -59,7 +60,7 @@ export default async function HomestaysPage() {
    * specific enough.
    */
   const guwahatiStates = new Set(houses.map((stay) => stay.state));
-  const laterStates = getDestinations()
+  const laterStates = (await getDestinations())
     .filter((destination) => !guwahatiStates.has(destination.slug))
     .map((destination) => ({
       slug: destination.slug,

@@ -9,8 +9,9 @@ import { Accent } from "@/components/primitives/Accent";
 import { JumpBar } from "@/components/layout/JumpBar";
 import { MonthStrip } from "@/components/destinations/MonthStrip";
 import { WeatherStrip } from "@/components/destinations/WeatherStrip";
+import { getDestinations } from "@/lib/content-db";
 import { getStateWeather, type StateWeather } from "@/lib/weather";
-import { getDestinations } from "@/content/destinations";
+
 import { TripPlanner } from "@/components/planner/TripPlanner";
 import type { PlannerState } from "@/components/planner/types";
 import { getTourSummaries, getTours } from "@/lib/content-db";
@@ -63,7 +64,7 @@ export default async function DestinationsPage({
     return Array.isArray(value) ? value[0] : value;
   };
 
-  const destinations = getDestinations();
+  const destinations = await getDestinations();
   /*
    * One batched request for all eight, revalidated every half hour, and null
    * when the upstream is unreachable — a state block simply goes without its

@@ -394,7 +394,12 @@ async function main() {
       locality: c.locality as string,
       blurb: (c.blurb as string) ?? (c.note as string) ?? "",
       heroAlt: (c.heroAlt as string) ?? (c.alt as string) ?? "",
-      image: (c.image as string) ?? null,
+      /*
+       * The content file names the gallery and no single hero, so the card
+       * image is the first photograph unless one is given outright.
+       */
+      images: ((c.images as string[]) ?? []) as string[],
+      image: (c.image as string) ?? ((c.images as string[]) ?? [])[0] ?? null,
       sortOrder: i,
       status: "published" as const,
     };

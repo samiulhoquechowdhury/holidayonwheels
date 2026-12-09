@@ -3,6 +3,7 @@ import {
   days as dayLibrary,
   type DayKey,
 } from "@/content/day-library";
+import { getDestinationBySlug, getEventsBetween } from "@/lib/content-db";
 import { getRoute, type RouteLeg } from "@/content/routes";
 import {
   GATEWAY_POINTS,
@@ -12,8 +13,7 @@ import {
   type StayOption,
   type TransferOption,
 } from "@/content/day-options";
-import { getDestinationBySlug } from "@/content/destinations";
-import { getEventsBetween } from "@/content/events";
+
 import { localGuideFor, type LocalPlace } from "@/content/local-guide";
 import { getToursByState } from "@/content/tours";
 import { matchesParty, type PartyType } from "./party";
@@ -459,9 +459,9 @@ function referenceFor(input: PlanInput): string {
   return `HOW-P${serial}`;
 }
 
-export function planTrip(input: PlanInput): TripPlan {
+export async function planTrip(input: PlanInput): Promise<TripPlan> {
   const route = getRoute(input.state);
-  const destination = getDestinationBySlug(input.state);
+  const destination = await getDestinationBySlug(input.state);
   const nights = nightsBetween(input.startDate, input.endDate);
   const dayCount = nights + 1;
   const avoidDemanding = input.children > 0;
@@ -698,7 +698,7 @@ export function planTrip(input: PlanInput): TripPlan {
       children: input.children,
     }),
     matches,
-    localPicks: buildLocalPicks(input.state, input.startDate, plannedEnd),
+    localPicks: await buildLocalPicks(input.state, input.startDate, plannedEnd),
   };
 }
 
@@ -713,14 +713,14 @@ export function planTrip(input: PlanInput): TripPlan {
  * Nagaland during a Meghalaya week is true and useless: it is four hundred
  * kilometres and a permit away from where this traveller will be standing.
  */
-function buildLocalPicks(
+async function buildLocalPicks(
   state: StateSlug,
   startDate: string,
   endDate: string,
-): TripPlan["localPicks"] {
+): Promise<TripPlan["localPicks"]> {
   const guide = localGuideFor(state);
 
-  const events = getEventsBetween(startDate, endDate)
+  const events = (await getEventsBetween(startDate, endDate))
     .filter((event) => event.state === state)
     .slice(0, 3)
     .map((event) => ({

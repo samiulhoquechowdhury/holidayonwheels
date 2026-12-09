@@ -12,16 +12,17 @@ import { BookingWidget } from "@/components/booking/BookingWidget";
 import { ItineraryTimeline } from "@/components/booking/ItineraryTimeline";
 import { MotoCard } from "@/components/cards/ResultCard";
 import { Eyebrow } from "@/components/primitives/Eyebrow";
-import { formatINR } from "@/lib/currency";
 import {
   getMotorcycleTourBySlug,
   getMotorcycleTours,
   getRelatedMotorcycleTours,
-} from "@/content/motorcycle-tours";
+} from "@/lib/content-db";
+import { formatINR } from "@/lib/currency";
+
 import { getDestinationName } from "@/content/destinations";
 
 export async function generateStaticParams() {
-  return getMotorcycleTours().map((tour) => ({ slug: tour.slug }));
+  return (await getMotorcycleTours()).map((tour) => ({ slug: tour.slug }));
 }
 
 export async function generateMetadata({
@@ -30,7 +31,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const tour = getMotorcycleTourBySlug(slug);
+  const tour = await getMotorcycleTourBySlug(slug);
   if (!tour) return {};
   return { title: tour.title, description: tour.intro.slice(0, 155) };
 }
@@ -47,10 +48,10 @@ export default async function MotorcycleTourDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tour = getMotorcycleTourBySlug(slug);
+  const tour = await getMotorcycleTourBySlug(slug);
   if (!tour) notFound();
 
-  const related = getRelatedMotorcycleTours(slug, 3);
+  const related = await getRelatedMotorcycleTours(slug, 3);
 
   return (
     <>

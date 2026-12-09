@@ -6,7 +6,8 @@ import { Reveal } from "@/components/layout/Reveal";
 import { Media } from "@/components/primitives/Media";
 import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { ButtonLink } from "@/components/primitives/Button";
-import { getDestinations } from "@/content/destinations";
+
+import { getDestinations } from "@/lib/content-db";
 import { getTours } from "@/lib/content-db";
 import { site } from "@/config/site";
 
@@ -36,7 +37,7 @@ const PRINCIPLES = [
 ];
 
 export default async function AboutPage() {
-  const destinations = getDestinations();
+  const destinations = await getDestinations();
   const tours = await getTours();
 
   return (

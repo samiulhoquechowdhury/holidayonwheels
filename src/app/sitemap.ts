@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
 import { site } from "@/config/site";
+import {
+  getActivities,
+  getDestinations,
+  getEvents,
+  getJournalPosts,
+  getMotorcycleTours,
+} from "@/lib/content-db";
 import { getHomestays, getTours } from "@/lib/content-db";
-import { getMotorcycleTours } from "@/content/motorcycle-tours";
 
-import { getEvents } from "@/content/events";
-import { getDestinations } from "@/content/destinations";
-import { getActivities } from "@/content/activities";
-import { getJournalPosts } from "@/content/journal";
 import { getPolicies } from "@/content/site-content";
 
 /**
@@ -47,19 +49,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.8,
     })),
-    ...getMotorcycleTours().map((tour) => ({
+    ...(await getMotorcycleTours()).map((tour) => ({
       url: `${base}/motorcycle-tours/${tour.slug}`,
       lastModified: now,
       changeFrequency: "weekly" as const,
       priority: 0.8,
     })),
-    ...getDestinations().map((destination) => ({
+    ...(await getDestinations()).map((destination) => ({
       url: `${base}/destinations/${destination.slug}`,
       lastModified: now,
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),
-    ...getActivities().map((activity) => ({
+    ...(await getActivities()).map((activity) => ({
       url: `${base}/activities/${activity.slug}`,
       lastModified: now,
       changeFrequency: "monthly" as const,
@@ -71,13 +73,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.6,
     })),
-    ...getEvents().map((event) => ({
+    ...(await getEvents()).map((event) => ({
       url: `${base}/events/${event.slug}`,
       lastModified: now,
       changeFrequency: "weekly" as const,
       priority: 0.6,
     })),
-    ...getJournalPosts().map((post) => ({
+    ...(await getJournalPosts()).map((post) => ({
       url: `${base}/journal/${post.slug}`,
       lastModified: new Date(post.publishedAt),
       changeFrequency: "yearly" as const,

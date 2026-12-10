@@ -23,7 +23,8 @@ import {
   parseOr400,
 } from "./http";
 import { recordAudit, diff } from "./audit";
-import { requireAdmin } from "../middleware/session";
+import { requireAdmin, requireStaff } from "../middleware/session";
+import { describeFields } from "./fields";
 
 /**
  * One router, for every editable catalogue table.
@@ -157,6 +158,29 @@ export function resourceRouter(cfg: ResourceConfig): Router {
       res.json({
         data: rows,
         meta: { total: counted[0]?.total ?? 0, limit, offset },
+      });
+    }),
+  );
+
+  /* ------------------------------------------------------------------ */
+  /* GET /fields                                                        */
+  /* ------------------------------------------------------------------ */
+  /*
+   * Registered BEFORE /:idOrSlug, which would otherwise swallow it and go
+   * looking for a record whose slug is "fields".
+   *
+   * Staff only. It describes the shape of the table, which is of no use to a
+   * public reader and tells anybody else exactly which columns exist.
+   */
+  router.get(
+    "/fields",
+    requireStaff,
+    asyncHandler(async (_req, res) => {
+      res.json({
+        data: {
+          create: describeFields(cfg.table, cfg.createSchema),
+          update: describeFields(cfg.table, cfg.updateSchema),
+        },
       });
     }),
   );

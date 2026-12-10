@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import {
@@ -20,6 +21,7 @@ import {
   SearchField,
 } from "@/components/admin/Shell";
 import { ActionForm, IconAction } from "@/components/admin/ActionForm";
+import { Icon } from "@/components/admin/icons";
 import { setPublishState } from "../../office-actions";
 
 export const dynamic = "force-dynamic";
@@ -118,7 +120,14 @@ export default async function AdminResourceListPage({
           def.publishable && drafts > 0 ? ` · ${drafts} in draft` : ""
         }`}
         back={{ href: "/admin/content", label: "Content" }}
-      />
+      >
+        <Link
+          href={`/admin/content/${def.slug}/new`}
+          className="text-13 inline-flex min-h-8 items-center rounded-md bg-[var(--office-accent)] px-3 text-[var(--office-accent-on)] transition-opacity hover:opacity-90"
+        >
+          New {def.singular}
+        </Link>
+      </PageHeading>
 
       {def.publishable ? (
         <FilterBar>
@@ -159,7 +168,8 @@ export default async function AdminResourceListPage({
             label: c.label,
             numeric: c.numeric,
           })),
-          ...(def.publishable ? [{ label: "State" }, { label: "Change" }] : []),
+          ...(def.publishable ? [{ label: "State" }] : []),
+          { label: "Change" },
         ]}
         empty={
           q
@@ -186,15 +196,17 @@ export default async function AdminResourceListPage({
                 live page moved to the actions column, where the other
                 controls are.
               */}
+              {/*
+                The name opens the record for editing, which is what an
+                operator in a content list is almost always here to do. The
+                live page is still one click away: from the edit screen, and
+                from the link in the actions column beside it.
+              */}
               <NameCell
                 label="Name"
                 title={name}
                 secondary={slug}
-                href={
-                  def.publicPath && slug && state === "published"
-                    ? def.publicPath(slug)
-                    : undefined
-                }
+                href={`/admin/content/${def.slug}/${id}`}
               />
 
               {def.columns.map((c) => (
@@ -204,12 +216,37 @@ export default async function AdminResourceListPage({
               ))}
 
               {def.publishable ? (
-                <>
-                  <Cell label="State">
-                    {state ? <StatusPill status={state} /> : "—"}
-                  </Cell>
-                  <Cell label="Change" tight>
-                    <div className="flex flex-nowrap items-center gap-1.5">
+                <Cell label="State">
+                  {state ? <StatusPill status={state} /> : "—"}
+                </Cell>
+              ) : null}
+
+              <Cell label="Change" tight>
+                <div className="flex flex-nowrap items-center gap-1.5">
+                  <Link
+                    href={`/admin/content/${def.slug}/${id}`}
+                    aria-label={`Edit ${name}`}
+                    title="Edit"
+                    className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--office-line-strong)] text-[var(--office-muted)] transition-colors hover:border-[var(--office-text)] hover:text-[var(--office-text)]"
+                  >
+                    <Icon name="pencil" size={16} />
+                  </Link>
+
+                  {def.publicPath && slug && state === "published" ? (
+                    <Link
+                      href={def.publicPath(slug)}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`View ${name} on the site`}
+                      title="View on the site"
+                      className="inline-flex size-7 items-center justify-center rounded-md border border-[var(--office-line-strong)] text-[var(--office-muted)] transition-colors hover:border-[var(--office-text)] hover:text-[var(--office-text)]"
+                    >
+                      <Icon name="external" size={16} />
+                    </Link>
+                  ) : null}
+
+                  {def.publishable ? (
+                    <>
                       {state !== "published" ? (
                         <ActionForm
                           action={setPublishState}
@@ -238,10 +275,10 @@ export default async function AdminResourceListPage({
                           <IconAction icon="archive" label="Archive" danger />
                         </ActionForm>
                       ) : null}
-                    </div>
-                  </Cell>
-                </>
-              ) : null}
+                    </>
+                  ) : null}
+                </div>
+              </Cell>
             </Row>
           );
         })}

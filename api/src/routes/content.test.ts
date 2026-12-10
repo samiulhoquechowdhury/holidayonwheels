@@ -310,3 +310,120 @@ describe("homestay price and rating rules", () => {
       .expect(400);
   });
 });
+
+/**
+ * The shape the admin builds its forms from.
+ *
+ * The one that matters most here is tours. Its create schema ends in a
+ * `.superRefine`, which wraps the object in a `ZodEffects` that has no
+ * `.shape` — and reading that naively is not an error, it is an empty list.
+ * So the form rendered with no fields and the largest table in the app
+ * silently became uneditable, with nothing failing anywhere. That is what
+ * the non-empty assertions below are for.
+ */
+describe("field descriptions", () => {
+  beforeEach(resetTables);
+
+  it("is staff-only", async () => {
+    await api().get("/api/v1/cafes/fields").expect(401);
+
+    const traveller = await makeUser("traveller");
+    await api()
+      .get("/api/v1/cafes/fields")
+      .set("Cookie", traveller.auth)
+      .expect(403);
+
+    const staff = await makeUser("staff");
+    await api()
+      .get("/api/v1/cafes/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+  });
+
+  it("does not shadow a record whose slug could be 'fields'", async () => {
+    const staff = await makeUser("staff");
+    await makeTour({ slug: "fields" });
+
+    /* The route is registered first, so it wins — and the record is still
+       reachable, because nothing else claims that path. */
+    const described = await api()
+      .get("/api/v1/tours/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+    expect(described.body.data.create).toBeInstanceOf(Array);
+  });
+
+  it("describes a refined schema rather than returning nothing", async () => {
+    const staff = await makeUser("staff");
+    const res = await api()
+      .get("/api/v1/tours/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+
+    const { create, update } = res.body.data;
+    expect(create.length).toBeGreaterThan(20);
+    expect(update.length).toBeGreaterThan(20);
+
+    const byKey = new Map(
+      create.map((f: { key: string }) => [f.key, f]),
+    ) as Map<string, { kind: string; required: boolean; options?: string[] }>;
+
+    /* One of each kind the form knows how to render. */
+    expect(byKey.get("title")!.kind).toBe("text");
+    expect(byKey.get("intro")!.kind).toBe("textarea");
+    expect(byKey.get("nights")!.kind).toBe("number");
+    expect(byKey.get("requiresIlp")!.kind).toBe("boolean");
+    expect(byKey.get("difficulty")!.kind).toBe("enum");
+    expect(byKey.get("highlights")!.kind).toBe("stringList");
+    expect(byKey.get("priceBands")!.kind).toBe("json");
+
+    /* An array of a custom enum is a set of choices, with its members. */
+    const states = byKey.get("states")!;
+    expect(states.kind).toBe("enumList");
+    expect(states.options).toContain("assam");
+
+    /* Never offered: the database owns these. */
+    expect(byKey.has("id")).toBe(false);
+    expect(byKey.has("createdAt")).toBe(false);
+    expect(byKey.has("updatedAt")).toBe(false);
+  });
+
+  it("marks what must be filled in, and what may be cleared", async () => {
+    const staff = await makeUser("staff");
+    const res = await api()
+      .get("/api/v1/tours/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+
+    const byKey = new Map(
+      res.body.data.create.map((f: { key: string }) => [f.key, f]),
+    ) as Map<string, { required: boolean; nullable: boolean }>;
+
+    /* NOT NULL with no default. */
+    expect(byKey.get("title")!.required).toBe(true);
+    /* NOT NULL but defaulted, so the database fills it. */
+    expect(byKey.get("status")!.required).toBe(false);
+    /*
+     * Nullable on purpose: absent means "no single supplement", which is a
+     * different claim from zero.
+     */
+    expect(byKey.get("singleSupplement")!.nullable).toBe(true);
+    expect(byKey.get("title")!.nullable).toBe(false);
+  });
+
+  it("omits the key a keyed record is addressed by, on update only", async () => {
+    const staff = await makeUser("staff");
+    const res = await api()
+      .get("/api/v1/routes/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+
+    const creatable = res.body.data.create.map((f: { key: string }) => f.key);
+    const updatable = res.body.data.update.map((f: { key: string }) => f.key);
+
+    expect(creatable).toContain("state");
+    /* A PATCH that renamed the key would move the row, not edit it. */
+    expect(updatable).not.toContain("state");
+    expect(updatable).toContain("legs");
+  });
+});

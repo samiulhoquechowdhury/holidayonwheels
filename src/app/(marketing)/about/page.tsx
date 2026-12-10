@@ -7,9 +7,8 @@ import { Media } from "@/components/primitives/Media";
 import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { ButtonLink } from "@/components/primitives/Button";
 
-import { getDestinations } from "@/lib/content-db";
+import { getDestinations, getSiteCopy } from "@/lib/content-db";
 import { getTours } from "@/lib/content-db";
-import { site } from "@/config/site";
 
 export const metadata: Metadata = {
   title: "About us",
@@ -37,6 +36,7 @@ const PRINCIPLES = [
 ];
 
 export default async function AboutPage() {
+  const copy = await getSiteCopy();
   const destinations = await getDestinations();
   const tours = await getTours();
 
@@ -123,7 +123,7 @@ export default async function AboutPage() {
           </h2>
           <p className="mt-5 text-18 text-ink-soft">
             If you have a shape of trip in mind that does not match anything
-            here, say so. We are based in {site.contact.address} and we answer
+            here, say so. We are based in {copy.contact.address} and we answer
             our own email.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">

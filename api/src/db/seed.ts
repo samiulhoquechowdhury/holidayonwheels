@@ -580,6 +580,29 @@ async function main() {
   }
   console.log(`[seed] quote terms: ${Object.keys(terms).length}`);
 
+  const siteCopy = (data.siteContent ?? {}) as Record<string, Json>;
+  for (const [key, c] of Object.entries(siteCopy)) {
+    const values = {
+      key,
+      /*
+       * `value` is jsonb and holds whatever shape the key is: a string for an
+       * email address, an array of objects for the social links. The reader
+       * takes its default from the code, so an unknown key here is inert
+       * rather than a broken page.
+       */
+      value: c.value as Json,
+      label: (c.label as string) ?? key,
+      description: (c.description as string) ?? null,
+      group: (c.group as string) ?? "general",
+      sortOrder: (c.sortOrder as number) ?? 0,
+    };
+    await db
+      .insert(s.siteContent)
+      .values(values)
+      .onConflictDoUpdate({ target: s.siteContent.key, set: values });
+  }
+  console.log(`[seed] site copy: ${Object.keys(siteCopy).length}`);
+
   const stayAmenities = (data.stayAmenities ?? {}) as Record<string, Json>;
   for (const [key, a] of Object.entries(stayAmenities)) {
     const values = {

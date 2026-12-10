@@ -4,12 +4,12 @@ import {
   getActivities,
   getDestinations,
   getEvents,
+  getHomestays,
   getJournalPosts,
   getMotorcycleTours,
+  getPolicies,
+  getTours,
 } from "@/lib/content-db";
-import { getHomestays, getTours } from "@/lib/content-db";
-
-import { getPolicies } from "@/content/site-content";
 
 /**
  * Built from the same accessors the pages use, so a new tour appears in the
@@ -85,7 +85,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly" as const,
       priority: 0.5,
     })),
-    ...getPolicies().map((policy) => ({
+    ...(await getPolicies()).map((policy) => ({
       url: `${base}/policies/${policy.slug}`,
       lastModified: new Date(policy.updatedAt),
       changeFrequency: "yearly" as const,

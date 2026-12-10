@@ -10,6 +10,7 @@ import {
   getDestinationBySlug,
   getEventsBetween,
   getToursByState,
+  getQuoteTerms,
 } from "@/lib/content-db";
 /*
  * Everything the planner reads now comes from Postgres, so the prices a
@@ -185,6 +186,14 @@ export type TripPlan = {
    * too -- which is what makes the copy editable at all.
    */
   stayAmenities: Record<string, StayAmenities>;
+  /**
+   * The standard inclusions and exclusions, shown under the vehicle.
+   *
+   * On the plan for the same reason as `stayAmenities`: the card is inside
+   * the client planner, and these are the client's commercial terms, so they
+   * belong in the database where the office can change them.
+   */
+  terms: { includes: string[]; excludes: string[] };
   /** One entry per day, in order, aligned with `days`. */
   dayOptions: DayOptions[];
   /** What the state's own road network is good for. From the route. */
@@ -721,6 +730,7 @@ export async function planTrip(input: PlanInput): Promise<TripPlan> {
       .map((leg) => dayLibrary[leg.key].title),
     requiresILP: Boolean(destination?.requiresILP),
     stayAmenities: await getStayAmenities(),
+    terms: await getQuoteTerms(),
     dayOptions,
     routeNote: route.note,
     quote: await buildPlanQuote({

@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useLayoutEffect, useRef, useState } from "react";
-import { STANDARD_EXCLUDES, STANDARD_INCLUDES } from "@/content/inclusions";
 import type { StayOption } from "@/content/day-options";
 import { StayDetailsDialog } from "./StayDetailsDialog";
 import { cn } from "@/lib/cn";
@@ -76,6 +75,7 @@ export function PlannedItinerary({
   ink,
   heads,
   stayAmenities,
+  terms,
   className,
 }: {
   days: PlannedDay[];
@@ -85,6 +85,8 @@ export function PlannedItinerary({
     string,
     { label: string; items: string[]; note: string }
   >;
+  /** The standard terms from the plan — see `TripPlan.terms`. */
+  terms: { includes: string[]; excludes: string[] };
   selections: Selections;
   onChange: (day: number, next: DaySelection) => void;
   /** The state's colour, so a chosen option is the same colour as the state. */
@@ -504,8 +506,8 @@ export function PlannedItinerary({
        * actually buying".
        */}
       <div className="mt-10 grid gap-4 border-t border-[var(--ink-hairline)] pt-8 sm:grid-cols-2">
-        <TermsCard title="What the price includes" items={STANDARD_INCLUDES} />
-        <TermsCard title="What it does not" items={STANDARD_EXCLUDES} muted />
+        <TermsCard title="What the price includes" items={terms.includes} />
+        <TermsCard title="What it does not" items={terms.excludes} muted />
       </div>
       <p className="mt-4 text-14 text-ink-faint">
         Anything you add above is on top of this. We confirm the whole list in

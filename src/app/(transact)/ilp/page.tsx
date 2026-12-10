@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/primitives/Button";
 import { Chip } from "@/components/primitives/Chip";
 
 import { getDestinations } from "@/lib/content-db";
-import { getFaqs } from "@/content/site-content";
+import { getFaqs } from "@/lib/content-db";
 
 export const metadata: Metadata = {
   title: "Inner Line Permits",
@@ -37,7 +37,7 @@ const STEPS = [
 
 export default async function ILPPage() {
   const destinations = await getDestinations();
-  const permitFaqs = getFaqs().filter((f) => f.topic === "permits");
+  const permitFaqs = (await getFaqs()).filter((f) => f.topic === "permits");
 
   return (
     <>

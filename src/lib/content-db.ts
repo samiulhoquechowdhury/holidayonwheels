@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { pool } from "@/lib/db";
+import { site } from "@/config/site";
 import type {
   Tour,
   Homestay,
@@ -13,6 +14,8 @@ import type {
   Activity,
   Destination,
   JournalPost,
+  FaqItem,
+  Policy,
 } from "@/content/types";
 import type { TourSummary } from "@/content/tours";
 import { toTourSummary } from "@/content/tours";
@@ -831,3 +834,144 @@ function toActivity(row: Row): Activity {
     featured: Boolean(row.featured),
   };
 }
+
+/* --------------------------------------------------------------------- */
+/* Site copy: questions, policies and the standard terms                  */
+/* --------------------------------------------------------------------- */
+
+export const getFaqs = cache(async (): Promise<FaqItem[]> => {
+  const { rows } = await pool.query(
+    `
+    select f.question, f.answer, f.topic::text as topic
+    from faqs f
+    where f.status = 'published'
+    -- sort_order carries the order the content file had them in, which is
+    -- grouped by topic. The page relies on that grouping, so it is the
+    -- ordering and not an afterthought.
+    order by f.sort_order
+    `,
+  );
+  return rows.map((row) => ({
+    question: row.question as string,
+    answer: row.answer as string,
+    topic: row.topic as FaqItem["topic"],
+  }));
+});
+
+/** The topics in the order they first appear, which is the order shown. */
+export async function getFaqTopics(): Promise<FaqItem["topic"][]> {
+  const faqs = await getFaqs();
+  return Array.from(new Set(faqs.map((f) => f.topic)));
+}
+
+export const getPolicies = cache(async (): Promise<Policy[]> => {
+  const { rows } = await pool.query(
+    `
+    select
+      p.slug, p.title, p.sections,
+      -- The domain's updatedAt is the date the policy itself last changed,
+      -- which is a fact about the document and not about the row. The row's
+      -- own updated_at is trigger-managed and moves when anybody touches it,
+      -- so publishing an unrelated edit would silently redate every policy.
+      to_char(p.effective_from, 'YYYY-MM-DD') as effective_from
+    from policies p
+    where p.status = 'published'
+    order by p.slug
+    `,
+  );
+  return rows.map((row) => ({
+    slug: row.slug as string,
+    title: row.title as string,
+    updatedAt: row.effective_from as string,
+    sections: (row.sections ?? []) as Policy["sections"],
+  }));
+});
+
+export const getPolicyBySlug = cache(
+  async (slug: string): Promise<Policy | undefined> => {
+    const policies = await getPolicies();
+    return policies.find((p) => p.slug === slug);
+  },
+);
+
+/**
+ * What a trip's price covers, and what it does not.
+ *
+ * Two well-known keys rather than two columns on a singleton row, so the
+ * office edits them as two lists. These are the client's commercial terms:
+ * changing a line changes what the business has told somebody it will
+ * provide.
+ *
+ * The forty-seven catalogue tours do not read this. They each carry their own
+ * `includes` and `excludes`, which already had these lines spread into them
+ * when the content was imported -- a tour can append its own extras, so its
+ * list is its own. This is the planner's copy of the same terms.
+ */
+export const getQuoteTerms = cache(
+  async (): Promise<{ includes: string[]; excludes: string[] }> => {
+    const { rows } = await pool.query(
+      `select q.key, q.items from quote_terms q`,
+    );
+    const byKey = new Map(
+      rows.map((r) => [r.key as string, r.items as string[]]),
+    );
+    return {
+      includes: byKey.get("includes") ?? [],
+      excludes: byKey.get("excludes") ?? [],
+    };
+  },
+);
+
+/* --------------------------------------------------------------------- */
+/* Site-wide copy                                                         */
+/* --------------------------------------------------------------------- */
+
+export type SiteCopy = {
+  contact: { email: string; phone: string; address: string };
+  social: { label: string; href: string }[];
+  tagline: string;
+  description: string;
+};
+
+/**
+ * The copy the business sets, with the code's values as the defaults.
+ *
+ * Two rules, both from the note on the `site_content` table:
+ *
+ *  - **The code says what exists, the database says what it says.** The shape
+ *    below is the contract. A key the table does not have falls back to
+ *    `src/config/site.ts`, and a key the table has that is not read here is
+ *    inert. That is what makes a typo in the admin unable to blank the
+ *    footer.
+ *
+ *  - **Constants are not copy.** `site.name`, `url`, `locale`, `currency` and
+ *    the logo's dimensions stay in the config file, because the build and the
+ *    canonical URLs depend on them and a half-saved row should not be able to
+ *    break a layout or an SEO tag.
+ */
+export const getSiteCopy = cache(async (): Promise<SiteCopy> => {
+  const { rows } = await pool.query(
+    `select s.key, s.value from site_content s`,
+  );
+  const byKey = new Map(rows.map((r) => [r.key as string, r.value]));
+
+  /* Falls back per key, not wholesale: one missing row must not drop five. */
+  const str = (key: string, fallback: string): string => {
+    const value = byKey.get(key);
+    return typeof value === "string" && value.length > 0 ? value : fallback;
+  };
+
+  const social = byKey.get("social");
+  return {
+    contact: {
+      email: str("contact.email", site.contact.email),
+      phone: str("contact.phone", site.contact.phone),
+      address: str("contact.address", site.contact.address),
+    },
+    social: Array.isArray(social)
+      ? (social as SiteCopy["social"])
+      : (site.social as unknown as SiteCopy["social"]),
+    tagline: str("tagline", site.tagline),
+    description: str("description", site.description),
+  };
+});

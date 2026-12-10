@@ -211,6 +211,7 @@ export function PlannerResult({
             days={plan.days}
             dayOptions={plan.dayOptions}
             stayAmenities={plan.stayAmenities}
+            terms={plan.terms}
             selections={selections}
             onChange={setDay}
             colour={colour}

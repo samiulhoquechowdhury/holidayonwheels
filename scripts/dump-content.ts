@@ -42,6 +42,7 @@ import { days as dayTemplates } from "@/content/day-library";
 import { getRoute } from "@/content/routes";
 import { localGuideFor } from "@/content/local-guide";
 import { STANDARD_INCLUDES, STANDARD_EXCLUDES } from "@/content/inclusions";
+import { site } from "@/config/site";
 
 const STATES = [
   "assam",
@@ -122,6 +123,71 @@ const payload = {
   quoteTerms: {
     includes: STANDARD_INCLUDES,
     excludes: STANDARD_EXCLUDES,
+  },
+
+  /*
+   * Site-wide copy the business sets, as opposed to site-wide constants the
+   * build needs.
+   *
+   * The split is deliberate. `site.name`, `url`, `locale`, `currency` and the
+   * logo's dimensions are facts the code and the build depend on, and a
+   * half-saved row in the admin should never be able to break a canonical URL
+   * or a layout. What is here instead is the copy: how to reach the office,
+   * where to follow it, and the one-line and one-paragraph descriptions that
+   * go into page metadata.
+   *
+   * Every one of these ships as a placeholder -- "hello@holidaysonwheels
+   * .example", "+91 98640 00000" -- so they are also the rows that have to be
+   * right before launch, and the reason this table existing but being empty
+   * was worse than not existing.
+   */
+  siteContent: {
+    "contact.email": {
+      value: site.contact.email,
+      label: "Email address",
+      description: "Shown in the footer, the menu and on the contact page.",
+      group: "contact",
+      sortOrder: 0,
+    },
+    "contact.phone": {
+      value: site.contact.phone,
+      label: "Phone number",
+      description:
+        "Shown as written and dialled with the spaces stripped, so it can be formatted for reading.",
+      group: "contact",
+      sortOrder: 1,
+    },
+    "contact.address": {
+      value: site.contact.address,
+      label: "Address",
+      description: "One line. Footer, contact page and the closing card.",
+      group: "contact",
+      sortOrder: 2,
+    },
+    social: {
+      value: site.social,
+      label: "Social links",
+      description:
+        "A list of label and href pairs. Shown in the footer and on the contact page.",
+      group: "contact",
+      sortOrder: 3,
+    },
+    tagline: {
+      value: site.tagline,
+      label: "Tagline",
+      description:
+        "One line, under the wordmark in the footer and in the page title.",
+      group: "general",
+      sortOrder: 0,
+    },
+    description: {
+      value: site.description,
+      label: "Site description",
+      description:
+        "One paragraph. The meta description every page inherits, and what a search result shows.",
+      group: "general",
+      sortOrder: 1,
+    },
   },
 };
 

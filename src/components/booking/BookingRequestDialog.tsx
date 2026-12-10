@@ -160,8 +160,18 @@ export function BookingRequestDialog({
               </div>
             ))}
             <div className="mt-1.5 flex justify-between gap-4 border-t border-[var(--ink-hairline)] pt-2.5">
-              <dt>Total</dt>
-              <dd className="u-num text-right">{formatINR(request.total)}</dd>
+              {request.total === undefined ? (
+                <dd className="text-ink-soft">
+                  We will reply with a price for these dates.
+                </dd>
+              ) : (
+                <>
+                  <dt>Total</dt>
+                  <dd className="u-num text-right">
+                    {formatINR(request.total)}
+                  </dd>
+                </>
+              )}
             </div>
           </dl>
 

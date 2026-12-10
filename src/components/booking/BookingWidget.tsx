@@ -33,6 +33,7 @@ export function BookingWidget({
   productSlug,
   productKind,
   requiresILP = false,
+  quoteOnRequest = false,
   className,
 }: {
   title: string;
@@ -44,6 +45,16 @@ export function BookingWidget({
   productSlug: string;
   productKind: "tour" | "moto";
   requiresILP?: boolean;
+  /**
+   * Show no figures and ask for a quote instead of quoting.
+   *
+   * Motorcycle expeditions are priced per group once the bikes, the pillion
+   * places and the permits are settled, so there is no per-person rate to
+   * put at the top of this panel. The dates, the party size and the request
+   * itself all still work — only the money is withheld, because the office
+   * is the thing that produces it.
+   */
+  quoteOnRequest?: boolean;
   className?: string;
 }) {
   const [requesting, setRequesting] = useState(false);
@@ -91,13 +102,25 @@ export function BookingWidget({
           Book {title}
         </h2>
 
-        <div className="flex items-baseline justify-between gap-3">
-          <Eyebrow>From</Eyebrow>
-          <p className="u-num font-display text-28 leading-none">
-            <Price rupees={quote.perPerson} variant="stacked" />
-          </p>
-        </div>
-        <p className="u-label mt-1 text-right text-ink-soft">per person</p>
+        {quoteOnRequest ? (
+          <>
+            <Eyebrow>Priced on request</Eyebrow>
+            <p className="mt-2 text-16 text-ink-soft">
+              Pick your dates and party and we will send a price. It depends on
+              the bike you ride and how many of you are coming.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="flex items-baseline justify-between gap-3">
+              <Eyebrow>From</Eyebrow>
+              <p className="u-num font-display text-28 leading-none">
+                <Price rupees={quote.perPerson} variant="stacked" />
+              </p>
+            </div>
+            <p className="u-label mt-1 text-right text-ink-soft">per person</p>
+          </>
+        )}
 
         <div className="mt-7">
           <Eyebrow className="mb-3">Choose a departure</Eyebrow>
@@ -105,6 +128,7 @@ export function BookingWidget({
             departures={departures}
             selected={date}
             onSelect={setDate}
+            showPrices={!quoteOnRequest}
           />
         </div>
 
@@ -125,7 +149,9 @@ export function BookingWidget({
           ) : null}
         </div>
 
-        <PriceBreakdown lines={quote.lines} total={quote.total} />
+        {quoteOnRequest ? null : (
+          <PriceBreakdown lines={quote.lines} total={quote.total} />
+        )}
 
         <Button
           variant="primary"
@@ -135,12 +161,17 @@ export function BookingWidget({
           disabled={!canBook}
           onClick={requestToBook}
         >
-          {canBook ? "Request to book" : "Choose a date to continue"}
+          {!canBook
+            ? "Choose a date to continue"
+            : quoteOnRequest
+              ? "Request a price"
+              : "Request to book"}
         </Button>
 
         <p className="mt-4 text-14 text-ink-soft">
-          A 25% deposit confirms your place. The balance is due 60 days before
-          departure.
+          {quoteOnRequest
+            ? "We reply within a day with a price and what is included. Nothing is charged until you accept it."
+            : "A 25% deposit confirms your place. The balance is due 60 days before departure."}
           {requiresILP
             ? " Inner Line Permits for every traveller are processed by us at no charge."
             : ""}
@@ -153,8 +184,12 @@ export function BookingWidget({
             ? formatRange(departure.date, departure.endDate)
             : "Select a date"
         }
-        amount={quote.total}
-        amountLabel={`${pax} ${pax === 1 ? "traveller" : "travellers"}, total`}
+        amount={quoteOnRequest ? undefined : quote.total}
+        amountLabel={
+          quoteOnRequest
+            ? "Priced on request"
+            : `${pax} ${pax === 1 ? "traveller" : "travellers"}, total`
+        }
         ctaLabel="Request"
         onCta={requestToBook}
         disabled={!canBook}
@@ -182,7 +217,7 @@ export function BookingWidget({
             date: departure.date,
             endDate: departure.endDate,
             pax,
-            total: quote.total,
+            total: quoteOnRequest ? undefined : quote.total,
           }}
         />
       ) : null}

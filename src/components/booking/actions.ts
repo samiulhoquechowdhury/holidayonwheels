@@ -62,8 +62,15 @@ export type BookingRequestInput = {
   /** A room name, or a ticket tier. */
   option?: string;
 
-  /** Whole rupees, as the widget showed it. */
-  total: number;
+  /**
+   * Whole rupees, as the widget showed it.
+   *
+   * Absent where nothing was shown. Motorcycle expeditions are quoted on
+   * reply — the bike, the pillion places and the permits all move the
+   * figure — so there is no number the traveller saw, and inventing one for
+   * this record would put a price in the office's inbox that nobody offered.
+   */
+  total?: number;
 };
 
 const HEADING: Record<BookingRequestInput["kind"], string> = {
@@ -112,7 +119,9 @@ export async function requestBooking(
    * what they believe they were offered.
    */
   lines.push(
-    pair("Quoted", `${formatINR(input.total)} total, as shown to them`),
+    input.total === undefined
+      ? pair("Price", "to be quoted — no figure was shown to them")
+      : pair("Quoted", `${formatINR(input.total)} total, as shown to them`),
   );
   lines.push("");
   lines.push(

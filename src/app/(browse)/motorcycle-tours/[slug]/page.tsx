@@ -17,7 +17,6 @@ import {
   getMotorcycleTours,
   getRelatedMotorcycleTours,
 } from "@/lib/content-db";
-import { formatINR } from "@/lib/currency";
 
 import { getDestinationName } from "@/content/destinations";
 
@@ -80,8 +79,14 @@ export default async function MotorcycleTourDetailPage({
           <BookingWidget
             title={tour.title}
             departures={tour.departures}
+            /*
+             * Expeditions are quoted on reply, so no figure is shown. The
+             * band is still passed because the widget computes a party size
+             * from it; `quoteOnRequest` is what withholds the money.
+             */
             priceBands={[{ fromPax: 1, perPerson: tour.fromPrice }]}
             singleSupplement={0}
+            quoteOnRequest
             maxPax={tour.groupSizeMax}
             productSlug={tour.slug}
             productKind="moto"
@@ -160,20 +165,20 @@ export default async function MotorcycleTourDetailPage({
                               {bike.engineCc}cc
                             </span>
                           </span>
-                          <span className="u-num shrink-0 text-14">
-                            {bike.surcharge === 0
-                              ? "Included"
-                              : bike.surcharge > 0
-                                ? `+${formatINR(bike.surcharge)}`
-                                : `−${formatINR(Math.abs(bike.surcharge))}`}
-                          </span>
+                          {/*
+                           * No surcharge figures. The expedition is quoted
+                           * as a whole and the bike is part of that quote;
+                           * a "+₹12,000" here would be an itemised price on
+                           * a page that shows no price to add it to.
+                           */}
                         </li>
                       ))}
                     </ul>
                     <p className="mt-5 text-14 text-ink-soft">
-                      Riding pillion instead of taking a bike costs{" "}
-                      {formatINR(tour.pillionPrice)}. Pillion places are limited
-                      by the number of bikes in the group.
+                      Tell us which bike you want when you ask for a price.
+                      Riding pillion instead of taking a bike costs less;
+                      pillion places are limited by the number of bikes in the
+                      group.
                     </p>
                   </div>
                 </div>

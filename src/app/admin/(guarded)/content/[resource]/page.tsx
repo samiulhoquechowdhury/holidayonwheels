@@ -70,10 +70,10 @@ export default async function AdminResourceListPage({
   searchParams,
 }: {
   params: Promise<{ resource: string }>;
-  searchParams: Promise<{ q?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; deleted?: string }>;
 }) {
   const { resource } = await params;
-  const { q, status } = await searchParams;
+  const { q, status, deleted } = await searchParams;
 
   const def = findResource(resource);
   if (!def) notFound();
@@ -128,6 +128,21 @@ export default async function AdminResourceListPage({
           New {def.singular}
         </Link>
       </PageHeading>
+
+      {/*
+       * `?deleted=` is set by the redirect after a delete. The record it
+       * names is gone, so there is no page left to say so on, and a list
+       * that silently lost a line leaves the operator wondering whether the
+       * button worked. The name is rendered as text, never as a link.
+       */}
+      {deleted ? (
+        <p
+          role="status"
+          className="text-13 mb-4 rounded-md border border-[var(--office-line)] bg-[var(--office-sunken)] px-3 py-2 text-[var(--office-muted)]"
+        >
+          Deleted {deleted.slice(0, 120)}.
+        </p>
+      ) : null}
 
       {def.publishable ? (
         <FilterBar>

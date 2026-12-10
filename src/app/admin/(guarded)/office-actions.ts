@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
 import { requireOffice, requireOfficeAdmin } from "@/lib/office-session";
@@ -596,4 +597,84 @@ export async function updateRecord(
   revalidatePath(`/admin/content/${resource}/${id}`);
   revalidatePath("/admin");
   return { ok: true };
+}
+
+/**
+ * Delete one record, permanently.
+ *
+ * ## Why this is not the same as unpublishing
+ *
+ * Unpublish and archive take a record off the site and keep it. This removes
+ * the row. The office needs it for the things that should never have existed
+ * — a draft begun twice, a café that turned out to be closed, a test row —
+ * and for nothing else. Everything that *did* exist and no longer runs should
+ * be archived, because its bookings, its audit history and its slug all still
+ * mean something.
+ *
+ * ## What survives it
+ *
+ * The audit entry the API writes carries the whole row in `before`, so a
+ * delete is recoverable by an administrator reading the audit log. That is a
+ * recovery path, not an undo button: it is worth saying in the confirm, and
+ * not worth relying on.
+ *
+ * ## Why it redirects instead of returning `{ ok: true }`
+ *
+ * The page this is called from renders the record. Once the row is gone that
+ * page is a 404, so there is nowhere to show a success message; the operator
+ * belongs back on the list, which now has one fewer line in it. `redirect`
+ * throws, so nothing after it runs.
+ */
+export async function deleteRecord(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireOfficeAdmin();
+
+  const parsed = writeSchema.safeParse({
+    resource: formData.get("resource"),
+    id: formData.get("id"),
+  });
+  if (!parsed.success) {
+    return { ok: false, error: "That is not something this can delete." };
+  }
+  const { resource, id } = parsed.data;
+
+  /*
+   * The typed-back name must match the record's own. It is checked here as
+   * well as in the browser because the browser's copy of it is a hidden
+   * field and a crafted post can set both sides of the comparison. The
+   * value compared against is the one the API holds.
+   */
+  const record = await apiFetch<Record<string, unknown>>(`/${resource}/${id}`);
+  if (!record.ok) return { ok: false, error: record.error.message };
+
+  const def = RESOURCES.find((r) => r.slug === resource)!;
+  const expected = String(record.data[def.titleField] ?? "");
+  const typed = String(formData.get("confirm") ?? "").trim();
+
+  if (expected && typed.toLowerCase() !== expected.trim().toLowerCase()) {
+    return {
+      ok: false,
+      field: "confirm",
+      error: `Type the ${def.singular}'s name exactly to confirm: ${expected}`,
+    };
+  }
+
+  const result = await apiFetch(`/${resource}/${id}`, { method: "DELETE" });
+  /*
+   * The message, not `failed()`.
+   *
+   * A delete sends no fields, so there is no field for a detail to be
+   * about, and `failed()` prefers the first detail over the message. The
+   * refusal worth reading here is the top-level sentence — "3 bookings refer
+   * to this tour, so it cannot be deleted. Archive it instead".
+   */
+  if (!result.ok) return { ok: false, error: result.error.message };
+
+  revalidatePath(`/admin/content/${resource}`);
+  revalidatePath("/admin");
+  redirect(
+    `/admin/content/${resource}?deleted=${encodeURIComponent(expected)}`,
+  );
 }

@@ -5,6 +5,7 @@ import { findResource } from "@/lib/admin-resources";
 import { getFields } from "@/lib/admin-fields";
 import { PageHeading, LoadError } from "@/components/admin/Shell";
 import { RecordForm } from "@/components/admin/RecordForm";
+import { DeleteRecord } from "@/components/admin/DeleteRecord";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,18 @@ export default async function EditRecordPage({
             ? def.publicPath(row.slug)
             : undefined
         }
+      />
+
+      {/*
+       * Below the form, not in it: a delete is not one of the form's
+       * buttons. `name` is what the operator must type back, and it is the
+       * title the list showed them, so the two agree.
+       */}
+      <DeleteRecord
+        resource={def.slug}
+        id={id}
+        name={name}
+        singular={def.singular}
       />
     </>
   );

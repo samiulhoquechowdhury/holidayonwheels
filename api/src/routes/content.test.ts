@@ -427,3 +427,113 @@ describe("field descriptions", () => {
     expect(updatable).toContain("legs");
   });
 });
+
+/**
+ * Deleting a record.
+ *
+ * The interesting case is the one that must *not* happen: a product somebody
+ * has booked disappearing, leaving a booking that refers to nothing. The
+ * foreign key is what guarantees it; these assert the refusal is also
+ * explainable, and that it is a refusal rather than a partial delete.
+ */
+describe("content delete", () => {
+  beforeEach(resetTables);
+
+  it("deletes a record nobody has booked, and its children with it", async () => {
+    const admin = await makeUser("admin");
+    const { tour, departure } = await makeTour();
+
+    await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", admin.auth)
+      .expect(204);
+
+    await api().get(`/api/v1/tours/${tour.slug}`).expect(404);
+
+    /* The departure's FK is ON DELETE CASCADE, so it goes too. */
+    const left = await db
+      .select()
+      .from(t.departures)
+      .where(eq(t.departures.id, departure.id));
+    expect(left).toHaveLength(0);
+  });
+
+  it("keeps the whole row in the audit log, so a delete is recoverable", async () => {
+    const admin = await makeUser("admin");
+    const { tour } = await makeTour();
+
+    await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", admin.auth)
+      .expect(204);
+
+    const [entry] = await db
+      .select()
+      .from(t.auditLog)
+      .where(eq(t.auditLog.entityId, tour.id));
+
+    expect(entry?.action).toBe("delete");
+    expect(entry?.entityLabel).toBe(tour.title);
+    expect((entry?.before as { slug?: string })?.slug).toBe(tour.slug);
+  });
+
+  it("refuses to delete a booked tour, says how many bookings, and changes nothing", async () => {
+    const admin = await makeUser("admin");
+    const traveller = await makeUser("traveller");
+    const { tour, departure } = await makeTour({ seats: 10 });
+
+    await api()
+      .post("/api/v1/bookings")
+      .set("Cookie", traveller.auth)
+      .send({
+        kind: "tour",
+        productId: tour.id,
+        departureId: departure.id,
+        startDate: "2027-06-01",
+        endDate: "2027-06-05",
+        travellers: 2,
+        total: 80_000,
+        leadName: "Test Traveller",
+        leadEmail: "t@test.invalid",
+        leadPhone: "+919000000000",
+      })
+      .expect(201);
+
+    const res = await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", admin.auth)
+      .expect(409);
+
+    /*
+     * The count and the word "archive" are both asserted: without the count
+     * the operator cannot tell a stale reference from a live sale, and
+     * without the alternative they have nothing to do next.
+     */
+    expect(res.body.error.message).toContain("1 booking refers");
+    expect(res.body.error.message).toContain("Archive");
+
+    /*
+     * And no `details`. This is asserted because it was the bug: `details`
+     * is a field-name-to-problem map everywhere else, so a `{bookings: "1"}`
+     * put here was read by the admin client as a field error and displayed
+     * as "1" in place of the whole sentence above.
+     */
+    expect(res.body.error.details).toBeUndefined();
+
+    /* Still there, and still readable on the site. */
+    await api().get(`/api/v1/tours/${tour.slug}`).expect(200);
+  });
+
+  it("lets staff read but not delete", async () => {
+    const staff = await makeUser("staff");
+    const { tour } = await makeTour();
+
+    await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", staff.auth)
+      .expect(403);
+
+    await api().delete(`/api/v1/tours/${tour.id}`).expect(401);
+    await api().get(`/api/v1/tours/${tour.slug}`).expect(200);
+  });
+});

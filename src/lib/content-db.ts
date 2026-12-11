@@ -20,6 +20,7 @@ import type {
 import type { TourSummary } from "@/content/tours";
 import { toTourSummary } from "@/content/tours";
 import type { Cafe } from "@/content/cafes";
+import type { DiningExperience } from "@/config/dining";
 /*
  * The bands are a product decision about how the day splits up, not data: the
  * boundaries are in the code and the admin does not edit them. Only the
@@ -626,6 +627,38 @@ export const getCafes = cache(async (): Promise<Cafe[]> => {
     alt: row.hero_alt as string,
   }));
 });
+
+/**
+ * The evenings on the home page.
+ *
+ * `fromPrice` is `undefined` where the column is null, which the card reads
+ * as "not priced yet" and renders nothing for. That is the state the four
+ * seeded rows are in: the figures in the old `config/dining.ts` were
+ * invented, so they were not imported.
+ */
+export const getDiningExperiences = cache(
+  async (): Promise<DiningExperience[]> => {
+    const { rows } = await pool.query(
+      `
+      select d.slug, d.kind, d.name, d.blurb, d.location,
+             d.from_price, d.image, d.hero_alt
+      from dining_experiences d
+      where d.status = 'published'
+      order by d.sort_order, d.name
+      `,
+    );
+    return rows.map((row): DiningExperience => ({
+      slug: row.slug as string,
+      kind: row.kind as string,
+      name: row.name as string,
+      copy: row.blurb as string,
+      where: row.location as string,
+      fromPrice: row.from_price === null ? undefined : Number(row.from_price),
+      image: (row.image as string | null) ?? undefined,
+      alt: row.hero_alt as string,
+    }));
+  },
+);
 
 export const getCafeBySlug = cache(
   async (slug: string): Promise<Cafe | undefined> => {

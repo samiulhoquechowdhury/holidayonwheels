@@ -642,6 +642,48 @@ export const cafes = pgTable(
 );
 
 /* ======================================================================= */
+/* Dining                                                                  */
+/* ======================================================================= */
+
+/**
+ * The evenings we arrange, as shown on the home page.
+ *
+ * Not the same thing as `cafes`. A café is a real business with an address
+ * that we point people at; this is a dinner we lay on ourselves on a night
+ * somebody is already somewhere, so it has a kind ("the long table") and a
+ * region rather than a street.
+ *
+ * `fromPrice` is nullable and means "not priced yet", which renders as no
+ * price at all. The four that shipped in `config/dining.ts` were invented —
+ * that file said so itself — and a number on a page is a promise, so the
+ * import leaves them unset for the office to fill in.
+ *
+ * `location` rather than `where`, which is a reserved word.
+ */
+export const diningExperiences = pgTable(
+  "dining_experiences",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    slug: text("slug").notNull().unique(),
+    /** What kind of evening it is, in two or three words. */
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    /** One line. The card carries nothing else. */
+    blurb: text("blurb").notNull(),
+    /** "Jorhat, Assam", or "Across the eight states". */
+    location: text("location").notNull(),
+    /** Per person, whole rupees. Null until the office sets a real one. */
+    fromPrice: integer("from_price"),
+    image: text("image"),
+    heroAlt: text("hero_alt").notNull().default(""),
+    status: publishState("status").notNull().default("published"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...stamps(),
+  },
+  (t) => [index("dining_status_idx").on(t.status, t.sortOrder)],
+);
+
+/* ======================================================================= */
 /* The fleet                                                               */
 /* ======================================================================= */
 

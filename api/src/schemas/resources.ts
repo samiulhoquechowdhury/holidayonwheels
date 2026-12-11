@@ -391,6 +391,20 @@ export const cafeCreate = createInsertSchema(t.cafes, { slug })
   .strict();
 export const cafeUpdate = cafeCreate.partial();
 
+export const diningCreate = createInsertSchema(t.diningExperiences, {
+  slug,
+  /*
+   * Nullable, and that is the point: null means "not priced yet" and the
+   * card then shows no price. Positive when set, so a zero cannot pass for
+   * a free dinner and a negative cannot pass at all -- the table has the
+   * same CHECK, this is what turns it into a 400 with a field name.
+   */
+  fromPrice: z.number().int().positive().nullable().optional(),
+})
+  .omit(SERVER_OWNED)
+  .strict();
+export const diningUpdate = diningCreate.partial();
+
 export const journalCreate = createInsertSchema(t.journalPosts, {
   slug,
   publishedAt: isoDate,

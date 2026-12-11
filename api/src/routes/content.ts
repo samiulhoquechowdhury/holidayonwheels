@@ -233,6 +233,29 @@ contentRouter.use(
 );
 
 contentRouter.use(
+  "/dining",
+  resourceRouter({
+    name: "dining_experiences",
+    table: t.diningExperiences,
+    idColumn: t.diningExperiences.id,
+    slugColumn: t.diningExperiences.slug,
+    labelColumn: t.diningExperiences.name,
+    statusColumn: t.diningExperiences.status,
+    searchColumns: [
+      t.diningExperiences.name,
+      t.diningExperiences.slug,
+      t.diningExperiences.location,
+    ],
+    defaultOrder: [
+      asc(t.diningExperiences.sortOrder),
+      asc(t.diningExperiences.name),
+    ],
+    createSchema: v.diningCreate,
+    updateSchema: v.diningUpdate,
+  }),
+);
+
+contentRouter.use(
   "/journal",
   resourceRouter({
     name: "journal_posts",

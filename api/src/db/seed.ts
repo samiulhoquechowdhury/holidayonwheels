@@ -410,6 +410,36 @@ async function main() {
   }
   console.log(`[seed] cafés: ${cafes.length}`);
 
+  const dining = arr<Json>(data.dining as Json[]);
+  for (const [i, d] of dining.entries()) {
+    const values = {
+      slug: d.slug as string,
+      kind: d.kind as string,
+      name: d.name as string,
+      blurb: (d.copy as string) ?? "",
+      location: (d.where as string) ?? "",
+      /*
+       * Deliberately not `d.fromPrice`.
+       *
+       * The four figures in `config/dining.ts` are invented -- its own
+       * comment says "the per-person figures are invented and a price is a
+       * promise". Importing them would put four made-up prices live and
+       * make them look reviewed. Null renders no price, and the office sets
+       * real ones from the dashboard.
+       */
+      fromPrice: null,
+      image: (d.image as string) ?? null,
+      heroAlt: (d.alt as string) ?? "",
+      sortOrder: i,
+      status: "published" as const,
+    };
+    await db
+      .insert(s.diningExperiences)
+      .values(values)
+      .onConflictDoUpdate({ target: s.diningExperiences.slug, set: values });
+  }
+  console.log(`[seed] dining: ${dining.length}`);
+
   const posts = arr<Json>(data.journalPosts as Json[]);
   for (const p of posts) {
     const values = {

@@ -29,6 +29,7 @@ import { getHomestays, GUWAHATI_SLUGS } from "@/content/homestays";
 import { getEvents } from "@/content/events";
 import { getActivities } from "@/content/activities";
 import { getCafes } from "@/content/cafes";
+import { diningExperiences } from "@/config/dining";
 import { getJournalPosts } from "@/content/journal";
 import { getFaqs, getPolicies } from "@/content/site-content";
 import {
@@ -77,6 +78,7 @@ const payload = {
   events: getEvents(),
   activities: getActivities(),
   cafes: getCafes(),
+  dining: diningExperiences,
   journalPosts: getJournalPosts(),
   faqs: getFaqs(),
   policies: getPolicies(),

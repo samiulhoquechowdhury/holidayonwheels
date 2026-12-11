@@ -537,3 +537,83 @@ describe("content delete", () => {
     await api().get(`/api/v1/tours/${tour.slug}`).expect(200);
   });
 });
+
+/**
+ * Dining is the one content type whose price may legitimately be absent.
+ *
+ * Null means "not settled yet" and the card then shows nothing. Zero does
+ * not mean that — it means a free dinner — so the two must not collapse into
+ * each other, which is what `z.coerce.number()` on an empty box would do.
+ */
+describe("dining experiences", () => {
+  beforeEach(resetTables);
+
+  const make = (over: Record<string, unknown> = {}) => ({
+    slug: "test-evening",
+    kind: "The long table",
+    name: "A test evening",
+    blurb: "One line.",
+    location: "Jorhat, Assam",
+    ...over,
+  });
+
+  it("accepts an evening with no price and reports it as null", async () => {
+    const admin = await makeUser("admin");
+    const res = await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make())
+      .expect(201);
+
+    expect(res.body.data.fromPrice).toBeNull();
+  });
+
+  it("takes a real price, and refuses zero or negative", async () => {
+    const admin = await makeUser("admin");
+
+    const ok = await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make({ fromPrice: 4200 }))
+      .expect(201);
+    expect(ok.body.data.fromPrice).toBe(4200);
+
+    for (const bad of [0, -1]) {
+      const res = await api()
+        .post("/api/v1/dining")
+        .set("Cookie", admin.auth)
+        .send(make({ slug: `bad-${bad}`, fromPrice: bad }))
+        .expect(400);
+      expect(res.body.error.details.fromPrice).toBeTruthy();
+    }
+  });
+
+  it("clears a price back to null, so a mistake is undoable", async () => {
+    const admin = await makeUser("admin");
+    const created = await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make({ fromPrice: 4200 }))
+      .expect(201);
+
+    const res = await api()
+      .patch(`/api/v1/dining/${created.body.data.id}`)
+      .set("Cookie", admin.auth)
+      .send({ fromPrice: null })
+      .expect(200);
+
+    expect(res.body.data.fromPrice).toBeNull();
+  });
+
+  it("hides a draft evening from the public list", async () => {
+    const admin = await makeUser("admin");
+    await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make({ status: "draft" }))
+      .expect(201);
+
+    const list = await api().get("/api/v1/dining").expect(200);
+    expect(list.body.meta.total).toBe(0);
+  });
+});

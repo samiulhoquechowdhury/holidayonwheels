@@ -6,8 +6,9 @@ import { Reveal } from "@/components/layout/Reveal";
 import { Eyebrow } from "@/components/primitives/Eyebrow";
 import { ButtonLink } from "@/components/primitives/Button";
 import { Chip } from "@/components/primitives/Chip";
-import { getDestinations } from "@/content/destinations";
-import { getFaqs } from "@/content/site-content";
+
+import { getDestinations } from "@/lib/content-db";
+import { getFaqs } from "@/lib/content-db";
 
 export const metadata: Metadata = {
   title: "Inner Line Permits",
@@ -34,9 +35,9 @@ const STEPS = [
   },
 ];
 
-export default function ILPPage() {
-  const destinations = getDestinations();
-  const permitFaqs = getFaqs().filter((f) => f.topic === "permits");
+export default async function ILPPage() {
+  const destinations = await getDestinations();
+  const permitFaqs = (await getFaqs()).filter((f) => f.topic === "permits");
 
   return (
     <>

@@ -6,11 +6,12 @@ import { SectionHeader } from "@/components/layout/SectionHeader";
 import { Reveal } from "@/components/layout/Reveal";
 import { Media } from "@/components/primitives/Media";
 import { Eyebrow } from "@/components/primitives/Eyebrow";
-import { getJournalPostBySlug, getJournalPosts } from "@/content/journal";
+
+import { getJournalPostBySlug, getJournalPosts } from "@/lib/content-db";
 import { formatLong } from "@/lib/date";
 
-export function generateStaticParams() {
-  return getJournalPosts().map((post) => ({ slug: post.slug }));
+export async function generateStaticParams() {
+  return (await getJournalPosts()).map((post) => ({ slug: post.slug }));
 }
 
 export async function generateMetadata({
@@ -19,7 +20,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = getJournalPostBySlug(slug);
+  const post = await getJournalPostBySlug(slug);
   if (!post) return {};
   return {
     title: post.title,
@@ -34,10 +35,10 @@ export default async function JournalPostPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const post = getJournalPostBySlug(slug);
+  const post = await getJournalPostBySlug(slug);
   if (!post) notFound();
 
-  const more = getJournalPosts()
+  const more = (await getJournalPosts())
     .filter((p) => p.slug !== slug)
     .slice(0, 3);
 

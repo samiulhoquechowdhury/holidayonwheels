@@ -4,7 +4,8 @@ import { SectionShell } from "@/components/layout/SectionShell";
 import { JumpBar } from "@/components/layout/JumpBar";
 import { Rise } from "@/components/motion/Rise";
 import { EventCard } from "@/components/cards/ResultCard";
-import { getEvents } from "@/content/events";
+
+import { getEvents } from "@/lib/content-db";
 import { formatMonthYear } from "@/lib/date";
 import { eventShots } from "@/config/showcase";
 import { colourFor } from "@/config/palette";
@@ -36,8 +37,8 @@ export const metadata: Metadata = {
  *    about Kohima in December, not a pressure tactic, and it is the single
  *    most useful thing this page can tell someone.
  */
-export default function EventsPage() {
-  const events = getEvents();
+export default async function EventsPage() {
+  const events = await getEvents();
 
   const byMonth = events.reduce<Record<string, typeof events>>((acc, event) => {
     const key = event.startDate.slice(0, 7);

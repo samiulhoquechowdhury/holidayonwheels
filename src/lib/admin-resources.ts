@@ -160,6 +160,19 @@ export const RESOURCES: ResourceDef[] = [
     publishable: true,
   },
   {
+    slug: "dining",
+    title: "Dining",
+    singular: "evening",
+    blurb:
+      "The evenings on the home page. Leave the price blank until it is settled — a blank shows no price, which is better than a wrong one.",
+    titleField: "name",
+    columns: [
+      { key: "kind", label: "Kind" },
+      { key: "location", label: "Where" },
+    ],
+    publishable: true,
+  },
+  {
     slug: "journal",
     title: "Journal",
     singular: "post",

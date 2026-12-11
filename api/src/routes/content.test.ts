@@ -310,3 +310,310 @@ describe("homestay price and rating rules", () => {
       .expect(400);
   });
 });
+
+/**
+ * The shape the admin builds its forms from.
+ *
+ * The one that matters most here is tours. Its create schema ends in a
+ * `.superRefine`, which wraps the object in a `ZodEffects` that has no
+ * `.shape` — and reading that naively is not an error, it is an empty list.
+ * So the form rendered with no fields and the largest table in the app
+ * silently became uneditable, with nothing failing anywhere. That is what
+ * the non-empty assertions below are for.
+ */
+describe("field descriptions", () => {
+  beforeEach(resetTables);
+
+  it("is staff-only", async () => {
+    await api().get("/api/v1/cafes/fields").expect(401);
+
+    const traveller = await makeUser("traveller");
+    await api()
+      .get("/api/v1/cafes/fields")
+      .set("Cookie", traveller.auth)
+      .expect(403);
+
+    const staff = await makeUser("staff");
+    await api()
+      .get("/api/v1/cafes/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+  });
+
+  it("does not shadow a record whose slug could be 'fields'", async () => {
+    const staff = await makeUser("staff");
+    await makeTour({ slug: "fields" });
+
+    /* The route is registered first, so it wins — and the record is still
+       reachable, because nothing else claims that path. */
+    const described = await api()
+      .get("/api/v1/tours/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+    expect(described.body.data.create).toBeInstanceOf(Array);
+  });
+
+  it("describes a refined schema rather than returning nothing", async () => {
+    const staff = await makeUser("staff");
+    const res = await api()
+      .get("/api/v1/tours/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+
+    const { create, update } = res.body.data;
+    expect(create.length).toBeGreaterThan(20);
+    expect(update.length).toBeGreaterThan(20);
+
+    const byKey = new Map(
+      create.map((f: { key: string }) => [f.key, f]),
+    ) as Map<string, { kind: string; required: boolean; options?: string[] }>;
+
+    /* One of each kind the form knows how to render. */
+    expect(byKey.get("title")!.kind).toBe("text");
+    expect(byKey.get("intro")!.kind).toBe("textarea");
+    expect(byKey.get("nights")!.kind).toBe("number");
+    expect(byKey.get("requiresIlp")!.kind).toBe("boolean");
+    expect(byKey.get("difficulty")!.kind).toBe("enum");
+    expect(byKey.get("highlights")!.kind).toBe("stringList");
+    expect(byKey.get("priceBands")!.kind).toBe("json");
+
+    /* An array of a custom enum is a set of choices, with its members. */
+    const states = byKey.get("states")!;
+    expect(states.kind).toBe("enumList");
+    expect(states.options).toContain("assam");
+
+    /* Never offered: the database owns these. */
+    expect(byKey.has("id")).toBe(false);
+    expect(byKey.has("createdAt")).toBe(false);
+    expect(byKey.has("updatedAt")).toBe(false);
+  });
+
+  it("marks what must be filled in, and what may be cleared", async () => {
+    const staff = await makeUser("staff");
+    const res = await api()
+      .get("/api/v1/tours/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+
+    const byKey = new Map(
+      res.body.data.create.map((f: { key: string }) => [f.key, f]),
+    ) as Map<string, { required: boolean; nullable: boolean }>;
+
+    /* NOT NULL with no default. */
+    expect(byKey.get("title")!.required).toBe(true);
+    /* NOT NULL but defaulted, so the database fills it. */
+    expect(byKey.get("status")!.required).toBe(false);
+    /*
+     * Nullable on purpose: absent means "no single supplement", which is a
+     * different claim from zero.
+     */
+    expect(byKey.get("singleSupplement")!.nullable).toBe(true);
+    expect(byKey.get("title")!.nullable).toBe(false);
+  });
+
+  it("omits the key a keyed record is addressed by, on update only", async () => {
+    const staff = await makeUser("staff");
+    const res = await api()
+      .get("/api/v1/routes/fields")
+      .set("Cookie", staff.auth)
+      .expect(200);
+
+    const creatable = res.body.data.create.map((f: { key: string }) => f.key);
+    const updatable = res.body.data.update.map((f: { key: string }) => f.key);
+
+    expect(creatable).toContain("state");
+    /* A PATCH that renamed the key would move the row, not edit it. */
+    expect(updatable).not.toContain("state");
+    expect(updatable).toContain("legs");
+  });
+});
+
+/**
+ * Deleting a record.
+ *
+ * The interesting case is the one that must *not* happen: a product somebody
+ * has booked disappearing, leaving a booking that refers to nothing. The
+ * foreign key is what guarantees it; these assert the refusal is also
+ * explainable, and that it is a refusal rather than a partial delete.
+ */
+describe("content delete", () => {
+  beforeEach(resetTables);
+
+  it("deletes a record nobody has booked, and its children with it", async () => {
+    const admin = await makeUser("admin");
+    const { tour, departure } = await makeTour();
+
+    await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", admin.auth)
+      .expect(204);
+
+    await api().get(`/api/v1/tours/${tour.slug}`).expect(404);
+
+    /* The departure's FK is ON DELETE CASCADE, so it goes too. */
+    const left = await db
+      .select()
+      .from(t.departures)
+      .where(eq(t.departures.id, departure.id));
+    expect(left).toHaveLength(0);
+  });
+
+  it("keeps the whole row in the audit log, so a delete is recoverable", async () => {
+    const admin = await makeUser("admin");
+    const { tour } = await makeTour();
+
+    await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", admin.auth)
+      .expect(204);
+
+    const [entry] = await db
+      .select()
+      .from(t.auditLog)
+      .where(eq(t.auditLog.entityId, tour.id));
+
+    expect(entry?.action).toBe("delete");
+    expect(entry?.entityLabel).toBe(tour.title);
+    expect((entry?.before as { slug?: string })?.slug).toBe(tour.slug);
+  });
+
+  it("refuses to delete a booked tour, says how many bookings, and changes nothing", async () => {
+    const admin = await makeUser("admin");
+    const traveller = await makeUser("traveller");
+    const { tour, departure } = await makeTour({ seats: 10 });
+
+    await api()
+      .post("/api/v1/bookings")
+      .set("Cookie", traveller.auth)
+      .send({
+        kind: "tour",
+        productId: tour.id,
+        departureId: departure.id,
+        startDate: "2027-06-01",
+        endDate: "2027-06-05",
+        travellers: 2,
+        total: 80_000,
+        leadName: "Test Traveller",
+        leadEmail: "t@test.invalid",
+        leadPhone: "+919000000000",
+      })
+      .expect(201);
+
+    const res = await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", admin.auth)
+      .expect(409);
+
+    /*
+     * The count and the word "archive" are both asserted: without the count
+     * the operator cannot tell a stale reference from a live sale, and
+     * without the alternative they have nothing to do next.
+     */
+    expect(res.body.error.message).toContain("1 booking refers");
+    expect(res.body.error.message).toContain("Archive");
+
+    /*
+     * And no `details`. This is asserted because it was the bug: `details`
+     * is a field-name-to-problem map everywhere else, so a `{bookings: "1"}`
+     * put here was read by the admin client as a field error and displayed
+     * as "1" in place of the whole sentence above.
+     */
+    expect(res.body.error.details).toBeUndefined();
+
+    /* Still there, and still readable on the site. */
+    await api().get(`/api/v1/tours/${tour.slug}`).expect(200);
+  });
+
+  it("lets staff read but not delete", async () => {
+    const staff = await makeUser("staff");
+    const { tour } = await makeTour();
+
+    await api()
+      .delete(`/api/v1/tours/${tour.id}`)
+      .set("Cookie", staff.auth)
+      .expect(403);
+
+    await api().delete(`/api/v1/tours/${tour.id}`).expect(401);
+    await api().get(`/api/v1/tours/${tour.slug}`).expect(200);
+  });
+});
+
+/**
+ * Dining is the one content type whose price may legitimately be absent.
+ *
+ * Null means "not settled yet" and the card then shows nothing. Zero does
+ * not mean that — it means a free dinner — so the two must not collapse into
+ * each other, which is what `z.coerce.number()` on an empty box would do.
+ */
+describe("dining experiences", () => {
+  beforeEach(resetTables);
+
+  const make = (over: Record<string, unknown> = {}) => ({
+    slug: "test-evening",
+    kind: "The long table",
+    name: "A test evening",
+    blurb: "One line.",
+    location: "Jorhat, Assam",
+    ...over,
+  });
+
+  it("accepts an evening with no price and reports it as null", async () => {
+    const admin = await makeUser("admin");
+    const res = await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make())
+      .expect(201);
+
+    expect(res.body.data.fromPrice).toBeNull();
+  });
+
+  it("takes a real price, and refuses zero or negative", async () => {
+    const admin = await makeUser("admin");
+
+    const ok = await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make({ fromPrice: 4200 }))
+      .expect(201);
+    expect(ok.body.data.fromPrice).toBe(4200);
+
+    for (const bad of [0, -1]) {
+      const res = await api()
+        .post("/api/v1/dining")
+        .set("Cookie", admin.auth)
+        .send(make({ slug: `bad-${bad}`, fromPrice: bad }))
+        .expect(400);
+      expect(res.body.error.details.fromPrice).toBeTruthy();
+    }
+  });
+
+  it("clears a price back to null, so a mistake is undoable", async () => {
+    const admin = await makeUser("admin");
+    const created = await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make({ fromPrice: 4200 }))
+      .expect(201);
+
+    const res = await api()
+      .patch(`/api/v1/dining/${created.body.data.id}`)
+      .set("Cookie", admin.auth)
+      .send({ fromPrice: null })
+      .expect(200);
+
+    expect(res.body.data.fromPrice).toBeNull();
+  });
+
+  it("hides a draft evening from the public list", async () => {
+    const admin = await makeUser("admin");
+    await api()
+      .post("/api/v1/dining")
+      .set("Cookie", admin.auth)
+      .send(make({ status: "draft" }))
+      .expect(201);
+
+    const list = await api().get("/api/v1/dining").expect(200);
+    expect(list.body.meta.total).toBe(0);
+  });
+});

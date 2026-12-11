@@ -7,24 +7,36 @@ import { Footer } from "@/components/layout/Footer";
 import { ChromeGate } from "@/components/layout/ChromeGate";
 import { CurrencyProvider } from "@/components/currency/CurrencyProvider";
 import { getRates } from "@/lib/fx";
+import { getSiteCopy } from "@/lib/content-db";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: {
-    default: `${site.name} — ${site.tagline}`,
-    template: `%s — ${site.name}`,
-  },
-  description: site.description,
-  openGraph: {
-    type: "website",
-    siteName: site.name,
-    locale: "en_IN",
-    title: site.name,
-    description: site.description,
-  },
-  robots: { index: true, follow: true },
-};
+/**
+ * Generated rather than static, because the tagline and the description are
+ * editable copy now.
+ *
+ * `metadataBase`, `siteName` and the title template still come from the
+ * config: a canonical URL is a build fact, and the template is a layout
+ * decision. Only the two strings a reader actually reads come from the row.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const copy = await getSiteCopy();
+  return {
+    metadataBase: new URL(site.url),
+    title: {
+      default: `${site.name} — ${copy.tagline}`,
+      template: `%s — ${site.name}`,
+    },
+    description: copy.description,
+    openGraph: {
+      type: "website",
+      siteName: site.name,
+      locale: "en_IN",
+      title: site.name,
+      description: copy.description,
+    },
+    robots: { index: true, follow: true },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#FAF7F2",
@@ -37,6 +49,9 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  /* Contact details for the menu drawer, which is three client components down. */
+  const copy = await getSiteCopy();
+
   /*
    * Exchange rates, fetched once and handed to the whole tree.
    *
@@ -85,7 +100,7 @@ export default async function RootLayout({
           {/* Both gated: `/admin` is an internal tool and gets none of the
             public site's furniture. See `ChromeGate`. */}
           <ChromeGate>
-            <Header />
+            <Header contact={copy.contact} />
           </ChromeGate>
           <main id="main">{children}</main>
           {/* Off while the planner is mid-flow — see `.u-flow-hide`. */}

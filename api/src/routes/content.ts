@@ -51,6 +51,14 @@ contentRouter.use(
     defaultOrder: [asc(t.tours.sortOrder), asc(t.tours.title)],
     createSchema: v.tourCreate,
     updateSchema: v.tourUpdate,
+    blockedBy: [
+      {
+        table: t.bookings,
+        column: t.bookings.tourId,
+        one: "booking",
+        many: "bookings",
+      },
+    ],
   }),
 );
 
@@ -71,6 +79,14 @@ contentRouter.use(
     ],
     createSchema: v.motoCreate,
     updateSchema: v.motoUpdate,
+    blockedBy: [
+      {
+        table: t.bookings,
+        column: t.bookings.motorcycleTourId,
+        one: "booking",
+        many: "bookings",
+      },
+    ],
   }),
 );
 
@@ -112,6 +128,14 @@ contentRouter.use(
     defaultOrder: [asc(t.homestays.sortOrder), asc(t.homestays.name)],
     createSchema: v.homestayCreate,
     updateSchema: v.homestayUpdate,
+    blockedBy: [
+      {
+        table: t.bookings,
+        column: t.bookings.homestayId,
+        one: "booking",
+        many: "bookings",
+      },
+    ],
   }),
 );
 
@@ -143,6 +167,14 @@ contentRouter.use(
     defaultOrder: [asc(t.events.startDate), asc(t.events.name)],
     createSchema: v.eventCreate,
     updateSchema: v.eventUpdate,
+    blockedBy: [
+      {
+        table: t.bookings,
+        column: t.bookings.eventId,
+        one: "booking",
+        many: "bookings",
+      },
+    ],
   }),
 );
 
@@ -197,6 +229,29 @@ contentRouter.use(
     defaultOrder: [asc(t.cafes.sortOrder), asc(t.cafes.name)],
     createSchema: v.cafeCreate,
     updateSchema: v.cafeUpdate,
+  }),
+);
+
+contentRouter.use(
+  "/dining",
+  resourceRouter({
+    name: "dining_experiences",
+    table: t.diningExperiences,
+    idColumn: t.diningExperiences.id,
+    slugColumn: t.diningExperiences.slug,
+    labelColumn: t.diningExperiences.name,
+    statusColumn: t.diningExperiences.status,
+    searchColumns: [
+      t.diningExperiences.name,
+      t.diningExperiences.slug,
+      t.diningExperiences.location,
+    ],
+    defaultOrder: [
+      asc(t.diningExperiences.sortOrder),
+      asc(t.diningExperiences.name),
+    ],
+    createSchema: v.diningCreate,
+    updateSchema: v.diningUpdate,
   }),
 );
 

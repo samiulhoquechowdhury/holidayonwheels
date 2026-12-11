@@ -1,8 +1,9 @@
 import "server-only";
 
 import { z } from "zod";
+import { getDestinationBySlug } from "@/lib/content-db";
 import { apiFetch } from "@/lib/api";
-import { getDestinationBySlug } from "@/content/destinations";
+
 import type { StateSlug } from "@/content/types";
 
 /**
@@ -30,6 +31,30 @@ export const enquirySchema = z.object({
       "A couple of sentences at least — the more specific you are, the more useful our reply.",
     )
     .max(4000),
+
+  /**
+   * Which form this came from: `contact`, `booking-tour`, `booking-stay`,
+   * `booking-event`, `expedition`.
+   *
+   * It was hardcoded to "contact" at the insert, so every enquiry looked the
+   * same in the office's inbox — including expedition bookings, where
+   * somebody is waiting to pay. `enquiries.source` exists precisely so the
+   * office can filter to those, and nothing was setting it.
+   *
+   * Constrained rather than free text: it ends up in a filter, and a typo
+   * would create a category nobody can find again.
+   */
+  source: z
+    .enum([
+      "contact",
+      "booking-tour",
+      "booking-moto",
+      "booking-stay",
+      "booking-event",
+      "expedition",
+    ])
+    .optional()
+    .default("contact"),
 });
 
 export type EnquiryInput = z.infer<typeof enquirySchema>;
@@ -84,7 +109,7 @@ export async function saveEnquiry(raw: unknown): Promise<SaveResult> {
    * enquiry because a select was tampered with would lose a real customer to
    * stop a field that nothing depends on.
    */
-  const state = getDestinationBySlug(value.state as StateSlug)
+  const state = (await getDestinationBySlug(value.state as StateSlug))
     ? value.state
     : null;
 
@@ -113,7 +138,7 @@ export async function saveEnquiry(raw: unknown): Promise<SaveResult> {
       month: value.month || null,
       partySize: Number.isFinite(party) && party > 0 ? party : null,
       message: value.message,
-      source: "contact",
+      source: value.source,
     }),
   });
 
